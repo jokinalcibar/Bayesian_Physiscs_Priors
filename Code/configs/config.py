@@ -5,13 +5,13 @@
 remote_server_uri = "./results/mlruns"
 
 # Name to register trained model under in MLflow or similar system
-registered_model_name = "Probabilistic_Models"
+registered_model_name = "Physiscs_Posterior"
 
 # Name for the MLflow run, used for logging purposes
-mlflow_run_name = "LA"
+mlflow_run_name = "Traning"
 
 # Path for the dataset used in the project
-dataset_path = "./data/raw/battery_simulations_results.csv"
+dataset_path = "./data/raw/battery_simulations_dataset.csv"
 
 # Path for the dataset processed
 processed_data_path = "./data/processed/processed_dataset.xlsx"

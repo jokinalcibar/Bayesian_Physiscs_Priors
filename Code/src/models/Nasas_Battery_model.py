@@ -47,6 +47,8 @@ def main():
     qMobile_values = np.linspace(7600, 5320, num=60)
     R0_values = np.linspace(0.117215, 0.345215, num=60)
 
+    cycle_counter = 0
+
     for profile_idx in range(NUM_PROFILES):
         load_profile = create_load_profile()
 
@@ -76,6 +78,8 @@ def main():
             ], axis=1)
             simulation_df = simulation_df.reset_index()
             simulation_df = simulation_df.loc[:, ~simulation_df.columns.duplicated(keep='first')]
+            cycle_counter += 1
+            simulation_df['cycle'] = cycle_counter
             simulation_df['Load_Profile'] = profile_idx + 1
             simulation_df['Ageing_Profile'] = i + 1
             simulation_df['R0'] = R0
@@ -87,8 +91,8 @@ def main():
     final_df = pd.concat(all_simulation_results, ignore_index=True)
 
     # Reorder columns to put identification columns first
-    cols = ['Load_Profile', 'Ageing_Profile', 'R0', 'qMobile'] + [col for col in final_df.columns if
-                                                                 col not in ['Load_Profile', 'Ageing_Profile', 'R0', 'qMobile' ]]
+    cols = ['cycle', 'Load_Profile', 'Ageing_Profile', 'R0', 'qMobile'] + [col for col in final_df.columns if
+                                                                 col not in ['cycle', 'Load_Profile', 'Ageing_Profile', 'R0', 'qMobile' ]]
     final_df = final_df[cols]
 
     print("Simulation completed. Final DataFrame shape:", final_df.shape)
@@ -101,5 +105,3 @@ if __name__ == "__main__":
     # Save the results to a CSV file
     df.to_csv('/home/jalcibar/Documents/MGEP Dropbox/Jokin Alcibar Ibarzabal/PhD/PhD Documents/50 - Projects/57 - Journal_2024/Code/data/raw/battery_simulations_dataset.csv', index=False)
     print("Results saved to 'battery_simulations_results.csv'")
-
-# %%

@@ -5,7 +5,7 @@ Created on 9/29/24 at 00:51:13
 
 @author: jalcibar
 """
-#!/usr/bin/env python3
+# !/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
 Created on 4/1/24 at 16:51:57
@@ -18,11 +18,11 @@ import numpy as np
 # %% imports
 import tensorflow as tf
 import tensorflow_probability as tfp
-from keras.layers import GlobalAveragePooling1D, Flatten
+from keras.layers import GlobalAveragePooling1D, Flatten, Conv1D
 from keras.models import Sequential
 
-import configs.config as cfg
-from src.utils.file_processing import delete_all_files
+import Code.configs.config as cfg
+from Code.src.utils.file_processing import delete_all_files
 
 tfd = tfp.distributions
 tfpl = tfp.layers
@@ -34,7 +34,7 @@ class BCNN_VI_FO:
     def __init__(self, X_train, params):
         super(BCNN_VI_FO, self).__init__()
 
-        self.input_shape = X_train.shape[1:]  # X_train shape ndarray(468,371,4)
+        self.input_shape = X_train.shape[1:]  # X_train shape ndarray(2400,3955,4)
         self.params = params
         self.history = None
 
@@ -98,6 +98,13 @@ class BCNN_VI_FO:
                 bias_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
                 bias_divergence_fn=kl_divergence_fn,
             ),
+
+            # Conv1D(filters=params["filter_1D"],
+            #        kernel_size=params["Kernel_size_1D"],
+            #        activation=params["activation"],
+            #        input_shape=self.input_shape
+            # ),
+
             GlobalAveragePooling1D(),
             Flatten(),
             tfpl.DenseFlipout(
@@ -112,6 +119,19 @@ class BCNN_VI_FO:
                 bias_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
                 bias_divergence_fn=kl_divergence_fn,
             ),
+
+            # tfpl.DenseFlipout(
+            #     units=params["FC_layer2"],  # Outputting mean and variance
+            #     activation=params["activation"],
+            #     kernel_prior_fn=tfpl.default_multivariate_normal_fn,
+            #     # kernel_prior_fn=laplace_prior,
+            #     kernel_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
+            #     kernel_divergence_fn=kl_divergence_fn,
+            #     bias_prior_fn=tfpl.default_multivariate_normal_fn,
+            #     # bias_prior_fn=laplace_prior,
+            #     bias_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
+            #     bias_divergence_fn=kl_divergence_fn,
+            # ),
             tfpl.DenseFlipout(
                 units=2,  # Outputting mean and variance
                 activation=None,
@@ -129,7 +149,7 @@ class BCNN_VI_FO:
                 scale=1e-3 + tf.math.softplus(0.01 * t[..., 1:])
             ))
 
-        ])
+            ])
 
         negloglik = lambda y, rv_y: -rv_y.log_prob(y)
         self.model.compile(optimizer=tf.optimizers.Adam(learning_rate=self.params["learning_rate"]), loss=negloglik)

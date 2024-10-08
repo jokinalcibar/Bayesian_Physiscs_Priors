@@ -5,28 +5,56 @@
 remote_server_uri = "./results/mlruns"
 
 # Name to register trained model under in MLflow or similar system
-registered_model_name = "Physiscs_Posterior"
+registered_model_name = "Compute_Physics_Priors"
+registered_final_model_name = "Physics_Guided_BCNN"
 
 # Name for the MLflow run, used for logging purposes
-mlflow_run_name = "Traning"
+mlflow_run_name = "Training_seed_58"
+mlflow_final_run_name = "RW prior pred check physic"
 
 # Path for the dataset used in the project
 dataset_path = "./data/raw/battery_simulations_dataset.csv"
+fine_tuning_dataset_path = "./data/raw/real_dataset.xlsx"
 
 # Path for the dataset processed
 processed_data_path = "./data/processed/processed_dataset.xlsx"
+processed_real_data_path = "./data/processed/processed_real_dataset.xlsx"
+
+##################################################################################
+####################### Physics-Priors Results ###################################
+##################################################################################
 
 # model artifact paths
-checkpoint_path = "./results/model_artifact/Checkpoints/aging_capacity.ckpt"
-ckpt_path = "./results/model_artifact/Checkpoints"
-history_path = "./results/model_artifact/History/training_history.pkl"
-his_path = "./results/model_artifact/History"
-data_path = "./results/model_artifact/Data"
-models_path = "./results/model_artifact/Model"
+checkpoint_path = "./results/physics-priors/model_artifact/Checkpoints/aging_capacity.ckpt"
+ckpt_path = "./results/physics-priors/model_artifact/Checkpoints"
+history_path = "./results/physics-priors/model_artifact/History/training_history.pkl"
+his_path = "./results/physics-priors/model_artifact/History"
+data_path = "./results/physics-priors/model_artifact/Data"
+models_path = "./results/physics-priors/model_artifact/Model"
 
 # Path to save output images from analyses or model results
-img_path = "./results/experiment/img"
+img_path = "./results/physics-priors/experiment/img"
 
 # Path to store various result files
-results_path = "./results/experiment"
-model_artifacts_path = "./results/model_artifact"
+results_path = "./results/physics-priors/experiment"
+model_artifacts_path = "./results/physics-priors/model_artifact"
+
+
+##################################################################################
+########################### Final Results ########################################
+##################################################################################
+
+# model artifact paths
+checkpoint_path_final = "./results/final/model_artifact/Checkpoints/aging_capacity.ckpt"
+ckpt_path_final = "./results/final/model_artifact/Checkpoints"
+history_path_final = "./results/final/model_artifact/History/training_history.pkl"
+his_path_final = "./results/final/model_artifact/History"
+data_path_final = "./results/final/model_artifact/Data"
+models_path_final = "./results/final/model_artifact/Model"
+
+# Path to save output images from analyses or model results
+img_path_final = "./results/final/experiment/img"
+
+# Path to store various result files
+results_path_final = "./results/final/experiment"
+model_artifacts_path_final = "./results/final/model_artifact"

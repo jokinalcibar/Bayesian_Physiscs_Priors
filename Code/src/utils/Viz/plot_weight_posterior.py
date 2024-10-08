@@ -50,3 +50,25 @@ def plot_weight_posteriors(names, qm_vals, qs_vals, save_fig_path, fname):
     plt.tight_layout()
     plt.savefig(f"{save_fig_path}/{fname}.png")  # Save the figure to the specified path
     plt.close(fig)  # Close the plot to free up memory
+
+
+# def plot_weight_posteriors(names, qm_vals, qs_vals, fname):
+#     fig = figure.Figure(figsize=(6, 3))
+#     canvas = backend_agg.FigureCanvasAgg(fig)
+#
+#     ax = fig.add_subplot(1, 2, 1)
+#     for n, qm in zip(names, qm_vals):
+#         sns.distplot(qm.flatten(), ax=ax, label=n)
+#     ax.set_title("weight means")
+#     ax.set_xlim([-1.5, 1.5])
+#     ax.legend()
+#
+#     ax = fig.add_subplot(1, 2, 2)
+#     for n, qs in zip(names, qs_vals):
+#         sns.distplot(qs.flatten(), ax=ax)
+#     ax.set_title("weight stddevs")
+#     ax.set_xlim([0, 1.])
+#
+#     fig.tight_layout()
+#     canvas.print_figure(fname, format="png")
+#     print("saved {}".format(fname))

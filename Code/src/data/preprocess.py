@@ -45,27 +45,28 @@ def create_cycle_column(df):
     return df
 
 
-# def pad_cycle(group: pd.DataFrame, df: pd.DataFrame) -> pd.DataFrame:
-#     """
-#     Pads each group of data to the length of the longest cycle.
-#
-#     Args:
-#         group (pd.DataFrame): A subgroup of the main dataframe, typically one cycle of data for a specific ID.
-#         df (pd.DataFrame): The main dataframe containing all groups, used to determine the maximum cycle length.
-#
-#     Returns:
-#         pd.DataFrame: The input group padded with additional rows to match the longest cycle in the dataframe.
-#     """
-#     # Determine the maximum cycle length
-#     standard_length = df.groupby(['cycle']).size().max()
-#     # Calculate the amount of padding needed
-#     padding_size = standard_length - group.shape[0]
-#     if padding_size > 0:
-#         # Replicate the last row for padding
-#         last_row = group.iloc[-1:]
-#         padding = pd.concat([last_row] * padding_size, ignore_index=True)
-#         group = pd.concat([group, padding], ignore_index=True)
-#     return group
+def pad_id_cycle(group: pd.DataFrame, df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Pads each group of data to the length of the longest cycle.
+
+    Args:
+        group (pd.DataFrame): A subgroup of the main dataframe, typically one cycle of data for a specific ID.
+        df (pd.DataFrame): The main dataframe containing all groups, used to determine the maximum cycle length.
+
+    Returns:
+        pd.DataFrame: The input group padded with additional rows to match the longest cycle in the dataframe.
+    """
+    # Determine the maximum cycle length
+    standard_length = df.groupby(['id', 'cycle']).size().max()
+    # Calculate the amount of padding needed
+    padding_size = standard_length - group.shape[0]
+    if padding_size > 0:
+        # Replicate the last row for padding
+        last_row = group.iloc[-1:]
+        padding = pd.concat([last_row] * padding_size, ignore_index=True)
+        group = pd.concat([group, padding], ignore_index=True)
+    return group
+
 
 
 def pad_cycle(group: pd.DataFrame, df: pd.DataFrame) -> pd.DataFrame:
@@ -99,41 +100,6 @@ def pad_cycle(group: pd.DataFrame, df: pd.DataFrame) -> pd.DataFrame:
 
     return group
 
-
-
-# def pad_cycle(group: pd.DataFrame, df: pd.DataFrame) -> pd.DataFrame:
-#     """
-#     Pads each group of data to the length of the longest cycle.
-#     For the 'time' column, it increments the value by 1 for each padded row.
-#     Other columns replicate the last value of the cycle.
-#
-#     Args:
-#         group (pd.DataFrame): A subgroup of the main dataframe, typically one cycle of data for a specific ID.
-#         df (pd.DataFrame): The main dataframe containing all groups, used to determine the maximum cycle length.
-#
-#     Returns:
-#         pd.DataFrame: The input group padded with additional rows to match the longest cycle in the dataframe.
-#     """
-#     # Determine the maximum cycle length across all groups
-#     standard_length = df.groupby('cycle').size().max()
-#
-#     # Calculate the amount of padding needed
-#     padding_size = standard_length - group.shape[0]
-#
-#     if padding_size > 0:
-#         # Create a DataFrame with the last row repeated 'padding_size' times
-#         last_row = group.iloc[-1]
-#         padding = pd.DataFrame([last_row] * padding_size)
-#
-#         # Adjust the 'time' column in the padding DataFrame
-#         last_time = group['time'].iloc[-1]
-#         # padding['time'] = range(last_time + 1, last_time + padding_size + 1)
-#         padding['time'] = [last_time + i + 1.0 for i in range(padding_size)]
-#
-#         # Concatenate the original group with the padding
-#         group = pd.concat([group, padding], ignore_index=True)
-#
-#     return group
 
 
 def reshape_data(df: pd.DataFrame,

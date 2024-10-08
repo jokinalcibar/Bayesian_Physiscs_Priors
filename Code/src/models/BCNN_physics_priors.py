@@ -18,7 +18,7 @@ import numpy as np
 # %% imports
 import tensorflow as tf
 import tensorflow_probability as tfp
-from keras.layers import GlobalAveragePooling1D, Flatten, Conv1D
+from keras.layers import GlobalAveragePooling1D, Flatten
 from keras.models import Sequential
 
 import Code.configs.config as cfg
@@ -149,13 +149,21 @@ class BCNN_VI_FO:
                 scale=1e-3 + tf.math.softplus(0.01 * t[..., 1:])
             ))
 
-            ])
+        ])
 
         negloglik = lambda y, rv_y: -rv_y.log_prob(y)
         self.model.compile(optimizer=tf.optimizers.Adam(learning_rate=self.params["learning_rate"]), loss=negloglik)
 
     def get_model(self):
         return self.model
+
+    def get_weights_biases(self):
+        return [layer.get_weights() for layer in self.model.layers if isinstance(layer, (tfpl.Convolution1DFlipout, tfpl.DenseFlipout))]
+
+    def set_weights_biases(self, weights_biases):
+        flipout_layers = [layer for layer in self.model.layers if isinstance(layer, (tfpl.Convolution1DFlipout, tfpl.DenseFlipout))]
+        for layer, wb in zip(flipout_layers, weights_biases):
+            layer.set_weights(wb)
 
     def train_model(self, X_train, Y_train, check_path, history_path):
         # Delete results path images to save the new ones

@@ -109,10 +109,7 @@ class Pipeline:
 
             # Normalize values
             self.X_train, self.X_test = normalize_data(self.X_train, self.X_test)
-        else:
-            pass
-    def save_data(self, split=True):
-        if split:
+
             #  Save train and test data for mlflow
             np.save(os.path.join(cfg.data_path, "X_train.npy"), self.X_train)
             np.save(os.path.join(cfg.data_path, "X_test.npy"), self.X_test)
@@ -246,11 +243,8 @@ if __name__ == '__main__':
         pipeline.load_data(proccesing=False)
         pipeline.preprocessing(proccesing=False)
         pipeline.split_data(split=False, seed=58)
-        pipeline.save_data(split=False)
         pipeline.model_training()
         pipeline.model_evaluation()
         pipeline.get_metrics()
         pipeline.mlflow_save_params_metrics()
         pipeline.mlflow_save_artifacts()
-
-

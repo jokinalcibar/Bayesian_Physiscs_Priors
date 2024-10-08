@@ -41,32 +41,34 @@ def get_metrics(df_pred):
         df = pd.concat([df, metrics], axis=1)
     return df_result
 
-# def get_prob_metrics_cap(df_pred):
-#     """
-#        Calculate Mean Absolute Error (MAE), Root Mean Square Error (RMSE).
-#
-#        Parameters:
-#        df_pred (pd.Dataframe): True labels, Prediction.
-#
-#        Returns:
-#        Dataframe: MAE, RMSE.
-#        """
-#     df_result = pd.DataFrame()
-#     df_result["Battery"] = [df_pred['Battery'][0]]
-#     std = df_pred['Total_Unc']
-#     metrics = uct.metrics.get_all_metrics(df_pred["Pred_mean"].values[::], std.values[::],
-#                                           df_pred["Actual"].values[::])
-#
-#     df_acc = pd.DataFrame(metrics["accuracy"], index=[0])
-#     df_acc = pd.concat([df_result, df_acc], axis=1)
-#     df_cal = pd.DataFrame(metrics["avg_calibration"], index=[0])
-#     df_cal = pd.concat([df_result, df_cal], axis=1)
-#     df_sharp = pd.DataFrame(metrics["sharpness"], index=[0])
-#     df_sharp = pd.concat([df_result, df_sharp], axis=1)
-#     df_score = pd.DataFrame(metrics["scoring_rule"], index=[0])
-#     df_score = pd.concat([df_result, df_score], axis=1)
-#
-#     return df_acc, df_cal, df_sharp, df_score
+def get_prob_metrics_cap_final(df_pred):
+    """
+       Calculate Mean Absolute Error (MAE), Root Mean Square Error (RMSE).
+
+       Parameters:
+       df_pred (pd.Dataframe): True labels, Prediction.
+
+       Returns:
+       Dataframe: MAE, RMSE.
+       """
+    df_result = pd.DataFrame()
+    df_result["Battery"] = [df_pred['Battery'][0]]
+    std = df_pred['Total_Unc']
+    metrics = uct.metrics.get_all_metrics(df_pred["Pred_mean"].values[::], std.values[::],
+                                          df_pred["Actual"].values[::])
+
+    metrics["accuracy"]["mse"] = ((df_pred['Actual'] - df_pred['Pred_mean']) ** 2).mean()
+
+    df_acc = pd.DataFrame(metrics["accuracy"], index=[0])
+    df_acc = pd.concat([df_result, df_acc], axis=1)
+    df_cal = pd.DataFrame(metrics["avg_calibration"], index=[0])
+    df_cal = pd.concat([df_result, df_cal], axis=1)
+    df_sharp = pd.DataFrame(metrics["sharpness"], index=[0])
+    df_sharp = pd.concat([df_result, df_sharp], axis=1)
+    df_score = pd.DataFrame(metrics["scoring_rule"], index=[0])
+    df_score = pd.concat([df_result, df_score], axis=1)
+
+    return df_acc, df_cal, df_sharp, df_score
 
 def get_prob_metrics_cap(df_pred):
     """

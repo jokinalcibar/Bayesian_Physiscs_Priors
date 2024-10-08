@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Created on 9/29/24 at 00:51:38
+Created on 9/29/24 at 00:51:13
 
 @author: jalcibar
 """
-#!/usr/bin/env python3
+# !/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
 Created on 4/1/24 at 16:51:57
@@ -13,115 +13,93 @@ Created on 4/1/24 at 16:51:57
 @author: jalcibar
 """
 import pickle
+import arviz as az
+import matplotlib.pyplot as plt
 
 import numpy as np
 # %% imports
 import tensorflow as tf
 import tensorflow_probability as tfp
+
 from keras.layers import GlobalAveragePooling1D, Flatten
 from keras.models import Sequential
 
-import configs.config as cfg
-from src.utils.file_processing import delete_all_files
+import Code.configs.config as cfg
+from Code.src.utils.file_processing import delete_all_files
+from Code.src.Prior.priors import *
 
 tfd = tfp.distributions
 tfpl = tfp.layers
+from tensorflow_probability.python.layers.dense_variational import DenseReparameterization
+from tensorflow_probability.python.layers.dense_variational_v2 import DenseVariational
+tfb = tfp.bijectors
 print(f"TF version {tf.__version__}")
 print(f"TFP version {tfp.__version__}")
 
 
-class BCNN_VI_FO:
-    def __init__(self, X_train, params):
-        super(BCNN_VI_FO, self).__init__()
+class BCNN:
+    def __init__(self, X_train, weights_biases, params):
+        super(BCNN, self).__init__()
 
-        self.input_shape = X_train.shape[1:]  # X_train shape ndarray(468,371,4)
+        self.input_shape = X_train.shape[1:]  # X_train shape ndarray(2400,3955,4)
         self.params = params
         self.history = None
 
         kl_divergence_fn = lambda q, p, _: tfd.kl_divergence(q, p) / X_train.shape[0]
 
-        def custom_normal_prior(dtype, shape, name, trainable, add_variable_fn):
-            distribution = tfd.Normal(loc=0.1 * tf.ones(shape, dtype),
-                                      scale=1.5 * tf.ones(shape, dtype))
-            batch_ndims = tf.size(distribution.batch_shape_tensor())
-
-            distribution = tfd.Independent(distribution,
-                                           reinterpreted_batch_ndims=batch_ndims)
-            return distribution
-
-        def normal_prior(dtype, shape, name, trainable, add_variable_fn):
-            distribution = tfd.Normal(loc=tf.zeros(shape, dtype),
-                                      scale=tf.ones(shape, dtype))
-            batch_ndims = tf.size(distribution.batch_shape_tensor())
-            return tfd.Independent(distribution,
-                                   reinterpreted_batch_ndims=batch_ndims)
-
-        def student_t_prior(dtype, shape, name, trainable, add_variable_fn):
-            distribution = tfd.StudentT(df=3.0,
-                                        loc=tf.zeros(shape, dtype),
-                                        scale=tf.ones(shape, dtype))
-            batch_ndims = tf.size(distribution.batch_shape_tensor())
-            return tfd.Independent(distribution,
-                                   reinterpreted_batch_ndims=batch_ndims)
-
-        def cauchy_prior(dtype, shape, name, trainable, add_variable_fn):
-            distribution = tfd.Cauchy(loc=tf.zeros(shape, dtype),
-                                      scale=tf.ones(shape, dtype))
-            batch_ndims = tf.size(distribution.batch_shape_tensor())
-            return tfd.Independent(distribution,
-                                   reinterpreted_batch_ndims=batch_ndims)
-
-        def horseshoe_prior(dtype, shape, name, trainable, add_variable_fn):
-            half_cauchy = tfd.HalfCauchy(loc=0., scale=1.)
-            tau = half_cauchy.sample(shape)
-            distribution = tfd.Normal(loc=tf.zeros(shape, dtype),
-                                      scale=tau)
-            batch_ndims = tf.size(distribution.batch_shape_tensor())
-            return tfd.Independent(distribution,
-                                   reinterpreted_batch_ndims=batch_ndims)
-
-        def laplace_prior(dtype, shape, name, trainable, add_variable_fn):
-            distribution = tfd.Laplace(loc=tf.zeros(shape, dtype),
-                                       scale=tf.ones(shape, dtype))
-            batch_ndims = tf.size(distribution.batch_shape_tensor())
-            return tfd.Independent(distribution,
-                                   reinterpreted_batch_ndims=batch_ndims)
+        # Create physics based custom priors
+        conv_kernel_prior = create_custom_prior_flipout(weights_biases[0][0], weights_biases[0][1])
+        conv_bias_prior = create_custom_prior_flipout(weights_biases[0][2], weights_biases[0][3])
+        dense1_kernel_prior = create_custom_prior_flipout(weights_biases[1][0], weights_biases[1][1])
+        dense1_bias_prior = create_custom_prior_flipout(weights_biases[1][2], weights_biases[1][3])
+        dense2_kernel_prior = create_custom_prior_flipout(weights_biases[2][0], weights_biases[2][1])
+        dense2_bias_prior = create_custom_prior_flipout(weights_biases[2][2], weights_biases[2][3])
 
         self.model = Sequential([
             tfpl.Convolution1DFlipout(
                 input_shape=self.input_shape, filters=params["filter_1D"],
                 kernel_size=params["Kernel_size_1D"], activation=params["activation"],
-                kernel_prior_fn=tfpl.default_multivariate_normal_fn,
+                # kernel_prior_fn=tfpl.default_multivariate_normal_fn,
+                kernel_prior_fn=conv_kernel_prior,
                 kernel_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
+                # kernel_posterior_fn=isotropic_normal_posterior,
                 kernel_divergence_fn=kl_divergence_fn,
-                bias_prior_fn=tfpl.default_multivariate_normal_fn,
+                # bias_prior_fn=tfpl.default_multivariate_normal_fn,
+                bias_prior_fn=conv_bias_prior,
                 bias_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
+                # bias_posterior_fn=isotropic_normal_posterior,
                 bias_divergence_fn=kl_divergence_fn,
             ),
+
             GlobalAveragePooling1D(),
             Flatten(),
             tfpl.DenseFlipout(
                 units=params["FC_layer1"],  # Outputting mean and variance
                 activation=params["activation"],
-                kernel_prior_fn=tfpl.default_multivariate_normal_fn,
-                # kernel_prior_fn=laplace_prior,
+                # kernel_prior_fn=tfpl.default_multivariate_normal_fn,
+                kernel_prior_fn=dense1_kernel_prior,
                 kernel_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
+                # kernel_posterior_fn=isotropic_normal_posterior,
                 kernel_divergence_fn=kl_divergence_fn,
-                bias_prior_fn=tfpl.default_multivariate_normal_fn,
-                # bias_prior_fn=laplace_prior,
+                # bias_prior_fn=tfpl.default_multivariate_normal_fn,
+                bias_prior_fn=dense1_bias_prior,
                 bias_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
+                # bias_posterior_fn=isotropic_normal_posterior,
                 bias_divergence_fn=kl_divergence_fn,
             ),
+
             tfpl.DenseFlipout(
                 units=2,  # Outputting mean and variance
                 activation=None,
-                kernel_prior_fn=tfpl.default_multivariate_normal_fn,
-                # kernel_prior_fn=laplace_prior,
+                # kernel_prior_fn=tfpl.default_multivariate_normal_fn,
+                kernel_prior_fn=dense2_kernel_prior,
                 kernel_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
+                # kernel_posterior_fn=isotropic_normal_posterior,
                 kernel_divergence_fn=kl_divergence_fn,
-                bias_prior_fn=tfpl.default_multivariate_normal_fn,
-                # bias_prior_fn=laplace_prior,
+                # bias_prior_fn=tfpl.default_multivariate_normal_fn,
+                bias_prior_fn=dense2_bias_prior,
                 bias_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
+                # bias_posterior_fn=isotropic_normal_posterior,
                 bias_divergence_fn=kl_divergence_fn,
             ),
             tfpl.DistributionLambda(lambda t: tfd.Normal(
@@ -136,6 +114,35 @@ class BCNN_VI_FO:
 
     def get_model(self):
         return self.model
+
+    def get_weights_biases(self):
+        return [layer.get_weights() for layer in self.model.layers if isinstance(layer, (tfpl.Convolution1DFlipout, tfpl.DenseFlipout))]
+
+    def set_weights_biases(self, weights_biases):
+        flipout_layers = [layer for layer in self.model.layers if isinstance(layer, (tfpl.Convolution1DFlipout, tfpl.DenseFlipout))]
+        for layer, wb in zip(flipout_layers, weights_biases):
+            layer.set_weights(wb)
+
+    def prior_predictive_check(self, x_test, y_test, img_path, num_samples=100):
+        prior_predictive_samples = []
+        for _ in range(num_samples):
+            y_pred = self.model(x_test)
+            prior_predictive_samples.append(y_pred.mean().numpy())
+
+        prior_predictive_samples = np.array(prior_predictive_samples)
+
+        prior_trace = az.from_dict(
+            observed_data={"observations": y_test},
+            prior_predictive={"observations": prior_predictive_samples[np.newaxis, ...]},  # Add a dummy 'chain' dimension
+            coords={"observation": np.arange(len(y_test))},
+            dims={"observations": ["observation"]}
+        )
+
+        az.plot_ppc(prior_trace, group="prior", num_pp_samples=100)
+        plt.title("Prior Predictive Check")
+        plt.show()
+        plt.savefig(f"{img_path}/Prior_predictive_check.png")
+
 
     def train_model(self, X_train, Y_train, check_path, history_path):
         # Delete results path images to save the new ones

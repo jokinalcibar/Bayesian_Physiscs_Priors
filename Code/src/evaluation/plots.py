@@ -28,33 +28,33 @@ def plot_history(history, save_fig_path):
     plt.close(fig)
 
 
-# def uncertainty_pred_cap(df_pred, img_path):
-#     batt_name = df_pred['Battery'][0]
-#     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 7))
-#     pal = sns.color_palette()
-#     ax1.plot(df_pred["Cycle"], df_pred['Actual'], alpha=1, color=pal[1], label='Ground Truth')
-#     ax1.plot(df_pred["Cycle"], df_pred['Pred_mean'], lw=1, color=pal[7], label='Expected Value')
-#     ax1.fill_between(df_pred["Cycle"].to_numpy(), df_pred['Pred_mean'] - df_pred['Aleatoric'],
-#                      df_pred['Pred_mean'] + df_pred['Aleatoric'],
-#                      alpha=0.4,
-#                      zorder=3, color="lightsteelblue", label='Al.')
-#     ax1.set_ylabel("Capacity (Ah)", fontsize=16)
-#     ax1.legend(loc='best')
-#     ax1.set_title('Aleatoric', fontsize=20)
-#     ax1.tick_params(labelsize=12)
-#     ax2.plot(df_pred["Cycle"], df_pred['Actual'], alpha=1, color=pal[1], label='Ground Truth')
-#     ax2.plot(df_pred["Cycle"], df_pred['Pred_mean'], lw=1, color=pal[7], label='Expected Value')
-#     ax2.fill_between(df_pred["Cycle"].to_numpy(), df_pred['Pred_mean'] - df_pred['Epistemic'],
-#                      df_pred['Pred_mean'] + df_pred['Epistemic'],
-#                      alpha=0.3,
-#                      zorder=3, color=pal[4], label='Ep.')
-#     ax2.legend(loc='best')
-#     ax2.set_title('Epistemic', fontsize=20)
-#     ax2.tick_params(labelsize=12)
-#     # plt.show()
-#     # Save plot
-#     fig.savefig(f"{img_path}/Discharge_Cycle_{batt_name}_Uncer.png")
-#     plt.close(fig)
+def uncertainty_pred_cap_final(df_pred, img_path):
+    batt_name = df_pred['Battery'][0]
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 7))
+    pal = sns.color_palette()
+    ax1.plot(df_pred["Cycle"], df_pred['Actual'], alpha=1, color=pal[1], label='Ground Truth')
+    ax1.plot(df_pred["Cycle"], df_pred['Pred_mean'], lw=1, color=pal[7], label='Expected Value')
+    ax1.fill_between(df_pred["Cycle"].to_numpy(), df_pred['Pred_mean'] - df_pred['Aleatoric'],
+                     df_pred['Pred_mean'] + df_pred['Aleatoric'],
+                     alpha=0.4,
+                     zorder=3, color="lightsteelblue", label='Al.')
+    ax1.set_ylabel("Capacity (Ah)", fontsize=16)
+    ax1.legend(loc='best')
+    ax1.set_title('Aleatoric', fontsize=20)
+    ax1.tick_params(labelsize=12)
+    ax2.plot(df_pred["Cycle"], df_pred['Actual'], alpha=1, color=pal[1], label='Ground Truth')
+    ax2.plot(df_pred["Cycle"], df_pred['Pred_mean'], lw=1, color=pal[7], label='Expected Value')
+    ax2.fill_between(df_pred["Cycle"].to_numpy(), df_pred['Pred_mean'] - df_pred['Epistemic'],
+                     df_pred['Pred_mean'] + df_pred['Epistemic'],
+                     alpha=0.3,
+                     zorder=3, color=pal[4], label='Ep.')
+    ax2.legend(loc='best')
+    ax2.set_title('Epistemic', fontsize=20)
+    ax2.tick_params(labelsize=12)
+    # plt.show()
+    # Save plot
+    fig.savefig(f"{img_path}/Discharge_Cycle_{batt_name}_Uncer.png")
+    plt.close(fig)
 
 def uncertainty_pred_cap(df_pred, img_path):
     for profile in tqdm(df_pred['Load_Profile'].unique()):
@@ -95,28 +95,29 @@ def prediction_distribution(yhat, mean, img_path):
     plt.close()
 
 
-# def total_uncertainty_cap(df_pred, img_path):
-#     batt_name = df_pred['Load_Profile'][0]
-#     pal = sns.color_palette()
-#     fig, ax = plt.subplots(figsize=(10, 6))
-#     ax.tick_params(labelsize=12)
-#     ax.set_ylabel("Capacity (Ah)", fontsize=16)
-#     ax.set_xlabel("Cycles", fontsize=16)
-#     plt.title(f'Degradation of Measured Capacity {batt_name}')
-#     plt.plot(df_pred["Ageing_Profile"], df_pred["Actual"], linestyle='-', color='black', linewidth=1.5, label='Ground Truth')
-#     plt.plot(df_pred["Ageing_Profile"], df_pred["Pred_mean"], linestyle='-', alpha=0.8, label='Expected Value')
-#     ax.fill_between(df_pred["Ageing_Profile"].to_numpy(),
-#                     df_pred['Pred_mean'] - df_pred['Total_Unc'],
-#                     df_pred['Pred_mean'] + df_pred['Total_Unc'],
-#                     color="blue", alpha=0.1, label='Total_Unc')
-#     # plt.plot(df_pred["Cycle"], df_pred['Pred_mean'] - df_pred['Total_Unc'], color='lightblue', linewidth=1.2)
-#     # plt.plot(df_pred["Cycle"], df_pred['Pred_mean'] + df_pred['Total_Unc'], color='lightblue', linewidth=1.2)
-#     plt.grid(axis='y', linestyle='--', alpha=0.7)
-#     ax.legend(loc='best')
-#     # plt.show()
-#     fig.savefig(f"{img_path}/Capacity_fade_{batt_name}_Total_Unc.png")
-#     # fig.savefig(f"{img_path}")
-#     plt.close(fig)
+def total_uncertainty_cap_final(df_pred, img_path):
+    batt_name = df_pred['Battery'][0]
+    pal = sns.color_palette()
+    fig, ax = plt.subplots(figsize=(10, 6))
+    ax.tick_params(labelsize=12)
+    ax.set_ylabel("Capacity (Ah)", fontsize=16)
+    ax.set_xlabel("Cycles", fontsize=16)
+    plt.title(f'Degradation of Measured Capacity {batt_name}')
+    plt.plot(df_pred["Cycle"], df_pred["Actual"], linestyle='-', color='black', linewidth=1.5, label='Ground Truth')
+    plt.plot(df_pred["Cycle"], df_pred["Pred_mean"], linestyle='-', alpha=0.8, label='Expected Value')
+    ax.fill_between(df_pred["Cycle"].to_numpy(),
+                    df_pred['Pred_mean'] - df_pred['Total_Unc'],
+                    df_pred['Pred_mean'] + df_pred['Total_Unc'],
+                    color="blue", alpha=0.1, label='Total_Unc')
+    # plt.plot(df_pred["Cycle"], df_pred['Pred_mean'] - df_pred['Total_Unc'], color='lightblue', linewidth=1.2)
+    # plt.plot(df_pred["Cycle"], df_pred['Pred_mean'] + df_pred['Total_Unc'], color='lightblue', linewidth=1.2)
+    plt.grid(axis='y', linestyle='--', alpha=0.7)
+    ax.legend(loc='best')
+    # plt.show()
+    fig.savefig(f"{img_path}/Capacity_fade_{batt_name}_Total_Unc.png")
+    # fig.savefig(f"{img_path}")
+    plt.close(fig)
+
 
 def total_uncertainty_cap(df_pred, img_path):
     for profile in df_pred['Load_Profile'].unique():

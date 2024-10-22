@@ -10,15 +10,17 @@ registered_final_model_name = "Physics_Guided_BCNN"
 
 # Name for the MLflow run, used for logging purposes
 mlflow_run_name = "Training_seed_58"
-mlflow_final_run_name = "RW prior pred check physic"
+mlflow_final_run_name = "B0006 posterior pred check physic"
 
 # Path for the dataset used in the project
-dataset_path = "./data/raw/battery_simulations_dataset.csv"
-fine_tuning_dataset_path = "./data/raw/real_dataset.xlsx"
+simulation_dataset_path = "./data/raw/battery_simulations_dataset.csv"
+Const_fine_tuning_dataset_path = "./data/raw/const_real_dataset.xlsx"
+RW_fine_tuning_dataset_path = "./data/raw/rw_real_dataset.xlsx"
 
 # Path for the dataset processed
-processed_data_path = "./data/processed/processed_dataset.xlsx"
-processed_real_data_path = "./data/processed/processed_real_dataset.xlsx"
+processed_simulation_data_path = "./data/processed/processed_dataset.xlsx"
+processed_cte_real_data_path = "./data/processed/processed_cte_real_dataset.xlsx"
+processed_rw_real_data_path = "./data/processed/processed_rw_real_dataset.xlsx"
 
 ##################################################################################
 ####################### Physics-Priors Results ###################################

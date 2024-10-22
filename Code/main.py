@@ -62,125 +62,127 @@ class Pipeline:
         self.training_time = None
         self.testing_time = None
 
-        # self.features = ["current_battery", "voltage_battery", "temp_battery", "time"]
-        # self.target = "capacity"
-        #
-        # self.train_battery_ids = ['B0006', 'B0007', 'B0018']
-        # self.test_battery_id = 'B0005'
+        self.features = ["current", "voltage", "temperature", "time"]
+        self.target = "capacity"
 
-        self.features = ["i", "v", "t", "time"]
-        self.target = "qMobile"
+        self.train_battery_ids = ['B0005', 'B0018', 'B0007', 'B0006']
+        self.test_battery_id = 'B0006'
 
-    # def load_data(self, proccesing=True):
-    #     self.logger.info("Loading data...")
-    #     if proccesing:
-    #         self.dataset = pd.read_csv(cfg.fine_tuning_dataset_path)
-    #     else:
-    #         pass
-    #
-    # def preprocessing(self, proccesing=True):
-    #     print("preprocessing data...")
-    #
-    #     if proccesing:
-    #         # 1. Padding --> Apply the padding function to each cycle
-    #         self.data_padded = self.dataset.groupby(['id', 'cycle']).apply(pad_id_cycle, self.dataset).reset_index(
-    #             drop=True)
-    #         # self.data_padded.save in path cfg.processed_data_path
-    #         self.data_padded.to_csv(cfg.processed_real_data_path, index=False)
-    #     else:
-    #         self.data_padded = pd.read_csv(cfg.processed_real_data_path)
-    #
-    # def split_data(self, split=True):
-    #     print("Train test split...")
-    #
-    #     # Filter data for training and testing sets
-    #     self.train_df = self.data_padded[self.data_padded['id'].isin(self.train_battery_ids)]
-    #     self.train_df.reset_index(inplace=True, drop=True)
-    #     self.test_df = self.data_padded[self.data_padded['id'] == self.test_battery_id]
-    #     self.test_df.reset_index(inplace=True, drop=True)
-    #
-    #     if split:
-    #         # Select features, split and reshape
-    #         self.X_train, self.y_train = reshape_data(self.train_df, ['id', 'cycle'], self.features, self.target)
-    #         self.X_test, self.y_test = reshape_data(self.test_df, ['id', 'cycle'], self.features, self.target)
-    #
-    #         # Normalize values
-    #         self.X_train, self.X_test = normalize_data(self.X_train, self.X_test)
-    #
-    #         #  Save train and test data for mlflow
-    #         np.save(os.path.join(cfg.data_path_final, "X_train.npy"), self.X_train)
-    #         np.save(os.path.join(cfg.data_path_final, "X_test.npy"), self.X_test)
-    #         np.save(os.path.join(cfg.data_path_final, "y_train.npy"), self.y_train)
-    #         np.save(os.path.join(cfg.data_path_final, "y_test.npy"), self.y_test)
-    #
-    #     else:
-    #         # Load data
-    #         self.X_train = np.load(os.path.join(cfg.data_path_final, "X_train.npy"))
-    #         self.X_test = np.load(os.path.join(cfg.data_path_final, "X_test.npy"))
-    #         self.y_train = np.load(os.path.join(cfg.data_path_final, "y_train.npy"))
-    #         self.y_test = np.load(os.path.join(cfg.data_path_final, "y_test.npy"))
+        # self.features = ["i", "v", "t", "time"]
+        # self.target = "qMobile"
 
     def load_data(self, proccesing=True):
         self.logger.info("Loading data...")
         if proccesing:
-            self.dataset = pd.read_csv(cfg.dataset_path)
+            self.dataset = pd.read_csv(cfg.RW_fine_tuning_dataset_path)
+            self.dataset = self.dataset[['relativeTime', 'current', 'voltage', 'temperature', 'id', 'cycle', 'capacity']]
+            self.dataset = self.dataset.rename(columns={'relativeTime': 'time'})
         else:
             pass
 
     def preprocessing(self, proccesing=True):
-        self.logger.info("Preprocessing data...")
+        self.logger.info("preprocessing data...")
 
         if proccesing:
-            # 1. Convert qMobile from coulomb to Ah. 1 Ah --> 3600 coulomb
-            print("Capacity transformation")
-            self.dataset["qMobile"] = self.dataset["qMobile"] / 3600
-            # 2. Convert time column in int
-            print("Time to integer")
-            self.dataset["time"] = self.dataset["time"].astype(int)
-            # 3. Padding --> Apply the padding function to each cycle
-            print("Padding")
-            self.data_padded = self.dataset.groupby(['cycle']).apply(pad_cycle, self.dataset).reset_index(
+            # 1. Padding --> Apply the padding function to each cycle
+            self.data_padded = self.dataset.groupby(['id', 'cycle']).apply(pad_id_cycle, self.dataset).reset_index(
                 drop=True)
             # self.data_padded.save in path cfg.processed_data_path
-            self.data_padded.to_csv(cfg.processed_data_path, index=False)
+            self.data_padded.to_csv(cfg.processed_rw_real_data_path, index=False)
         else:
-            self.data_padded = pd.read_csv(cfg.processed_data_path)
+            self.data_padded = pd.read_csv(cfg.processed_rw_real_data_path)
 
-    def split_data(self, split=True, seed=42):
-        self.logger.info("Splitting data...")
-
-        selector = BatterySelector(seed=seed)
-        selector.select_batteries()
-        # print(selector)
-
-        self.train_battery_ids = selector.train_battery_ids
-        self.test_battery_id = selector.test_battery_ids
+    def split_data(self, split=True):
+        print("Train test split...")
 
         # Filter data for training and testing sets
-        self.train_df = self.data_padded[self.data_padded['Load_Profile'].isin(self.train_battery_ids)]
+        self.train_df = self.data_padded[self.data_padded['id'].isin(self.train_battery_ids)]
         self.train_df.reset_index(inplace=True, drop=True)
-        self.test_df = self.data_padded[self.data_padded['Load_Profile'].isin(self.test_battery_id)]
+        self.test_df = self.data_padded[self.data_padded['id'] == self.test_battery_id]
         self.test_df.reset_index(inplace=True, drop=True)
 
         if split:
             # Select features, split and reshape
-            self.X_train, self.y_train = reshape_data(self.train_df, ['cycle'], self.features, self.target)
-            self.X_test, self.y_test = reshape_data(self.test_df, ['cycle'], self.features, self.target)
+            self.X_train, self.y_train = reshape_data(self.train_df, ['id', 'cycle'], self.features, self.target)
+            self.X_test, self.y_test = reshape_data(self.test_df, ['id', 'cycle'], self.features, self.target)
 
             # Normalize values
             self.X_train, self.X_test = normalize_data(self.X_train, self.X_test)
 
             #  Save train and test data for mlflow
-            np.save(os.path.join(cfg.data_path, "X_train.npy"), self.X_train)
-            np.save(os.path.join(cfg.data_path, "X_test.npy"), self.X_test)
-            np.save(os.path.join(cfg.data_path, "y_train.npy"), self.y_train)
-            np.save(os.path.join(cfg.data_path, "y_test.npy"), self.y_test)
+            np.save(os.path.join(cfg.data_path_final, "X_train.npy"), self.X_train)
+            np.save(os.path.join(cfg.data_path_final, "X_test.npy"), self.X_test)
+            np.save(os.path.join(cfg.data_path_final, "y_train.npy"), self.y_train)
+            np.save(os.path.join(cfg.data_path_final, "y_test.npy"), self.y_test)
+
         else:
             # Load data
-            self.X_train = np.load(os.path.join(cfg.data_path, "X_train.npy"))
-            self.X_test = np.load(os.path.join(cfg.data_path, "X_test.npy"))
-            self.y_train = np.load(os.path.join(cfg.data_path, "y_train.npy"))
-            self.y_test = np.load(os.path.join(cfg.data_path, "y_test.npy"))
+            self.X_train = np.load(os.path.join(cfg.data_path_final, "X_train.npy"))
+            self.X_test = np.load(os.path.join(cfg.data_path_final, "X_test.npy"))
+            self.y_train = np.load(os.path.join(cfg.data_path_final, "y_train.npy"))
+            self.y_test = np.load(os.path.join(cfg.data_path_final, "y_test.npy"))
+
+    # def load_data(self, proccesing=True):
+    #     self.logger.info("Loading data...")
+    #     if proccesing:
+    #         self.dataset = pd.read_csv(cfg.dataset_path)
+    #     else:
+    #         pass
+    #
+    # def preprocessing(self, proccesing=True):
+    #     self.logger.info("Preprocessing data...")
+    #
+    #     if proccesing:
+    #         # 1. Convert qMobile from coulomb to Ah. 1 Ah --> 3600 coulomb
+    #         print("Capacity transformation")
+    #         self.dataset["qMobile"] = self.dataset["qMobile"] / 3600
+    #         # 2. Convert time column in int
+    #         print("Time to integer")
+    #         self.dataset["time"] = self.dataset["time"].astype(int)
+    #         # 3. Padding --> Apply the padding function to each cycle
+    #         print("Padding")
+    #         self.data_padded = self.dataset.groupby(['cycle']).apply(pad_cycle, self.dataset).reset_index(
+    #             drop=True)
+    #         # self.data_padded.save in path cfg.processed_data_path
+    #         self.data_padded.to_csv(cfg.processed_data_path, index=False)
+    #     else:
+    #         self.data_padded = pd.read_csv(cfg.processed_data_path)
+    #
+    # def split_data(self, split=True, seed=42):
+    #     self.logger.info("Splitting data...")
+    #
+    #     selector = BatterySelector(seed=seed)
+    #     selector.select_batteries()
+    #     # print(selector)
+    #
+    #     self.train_battery_ids = selector.train_battery_ids
+    #     self.test_battery_id = selector.test_battery_ids
+    #
+    #     # Filter data for training and testing sets
+    #     self.train_df = self.data_padded[self.data_padded['Load_Profile'].isin(self.train_battery_ids)]
+    #     self.train_df.reset_index(inplace=True, drop=True)
+    #     self.test_df = self.data_padded[self.data_padded['Load_Profile'].isin(self.test_battery_id)]
+    #     self.test_df.reset_index(inplace=True, drop=True)
+    #
+    #     if split:
+    #         # Select features, split and reshape
+    #         self.X_train, self.y_train = reshape_data(self.train_df, ['cycle'], self.features, self.target)
+    #         self.X_test, self.y_test = reshape_data(self.test_df, ['cycle'], self.features, self.target)
+    #
+    #         # Normalize values
+    #         self.X_train, self.X_test = normalize_data(self.X_train, self.X_test)
+    #
+    #         #  Save train and test data for mlflow
+    #         np.save(os.path.join(cfg.data_path, "X_train.npy"), self.X_train)
+    #         np.save(os.path.join(cfg.data_path, "X_test.npy"), self.X_test)
+    #         np.save(os.path.join(cfg.data_path, "y_train.npy"), self.y_train)
+    #         np.save(os.path.join(cfg.data_path, "y_test.npy"), self.y_test)
+    #     else:
+    #         # Load data
+    #         self.X_train = np.load(os.path.join(cfg.data_path, "X_train.npy"))
+    #         self.X_test = np.load(os.path.join(cfg.data_path, "X_test.npy"))
+    #         self.y_train = np.load(os.path.join(cfg.data_path, "y_train.npy"))
+    #         self.y_test = np.load(os.path.join(cfg.data_path, "y_test.npy"))
 
     def model_training(self, prior_predictive_check=False):
         self.logger.info("Training BCNN with Variational Inference --> Flipout")
@@ -213,11 +215,7 @@ class Pipeline:
         # create priors
         self.pred_model = BCNN(X_train=self.X_train, weights_biases=self.weights_biases, params=self.params)
 
-        if prior_predictive_check:
-            self.pred_model.prior_predictive_check(self.X_test, self.y_test, cfg.img_path_final, 100)
-            # self.pred_model.model.load_weights(weights_uri)
-
-        else:
+        if prior_predictive_check==False:
             start_time = time.time()
             self.history = self.pred_model.train_model(X_train=self.X_train, Y_train=self.y_train,
                                                        check_path=cfg.checkpoint_path_final,
@@ -238,49 +236,26 @@ class Pipeline:
         self.testing_time = end_time - start_time  # Testing time in seconds
 
         self.df_pred = pd.DataFrame(self.predictions)
-        # self.df_pred['Battery'] = self.test_df['id'].unique()[0]
-        # self.df_pred['Cycle'] = self.test_df['cycle'].unique()
-        self.df_pred['Load_Profile'] = np.repeat(self.test_df['Load_Profile'].unique(), 60)
-        self.df_pred['Ageing_Profile'] = np.tile(self.test_df['Ageing_Profile'].unique(), 10)
+        self.df_pred['Battery'] = self.test_df['id'].unique()[0]
+        self.df_pred['Cycle'] = self.test_df['cycle'].unique()
+        # self.df_pred['Load_Profile'] = np.repeat(self.test_df['Load_Profile'].unique(), 60)
+        # self.df_pred['Ageing_Profile'] = np.tile(self.test_df['Ageing_Profile'].unique(), 10)
         self.df_pred['Actual'] = np.squeeze(self.y_test)
 
-        # columns = ['Battery', 'Cycle'] + list(self.predictions.keys()) + ['Actual']
-        # self.df_pred = self.df_pred[columns]
+        columns = ['Battery', 'Cycle'] + list(self.predictions.keys()) + ['Actual']
+        self.df_pred = self.df_pred[columns]
 
         self.logger.info(f"Evaluation completed in {self.testing_time:.2f} seconds.")
-
-    # def get_metrics(self, prior_predictive_check=False):
-    #     self.logger.info("Getting metrics...")
-    #
-    #     # Get different metrics
-    #     pipeline.acc, pipeline.cal, pipeline.sharp, pipeline.score = get_prob_metrics_cap_final(pipeline.df_pred)
-    #
-    #     # Plot training history
-    #     if prior_predictive_check == False:
-    #         plot_history(pipeline.history, cfg.img_path_final)
-    #
-    #     # Generate and save images for each set of metrics
-    #     metrics_image(self.acc, cfg.results_path_final + "/accuracy_metrics.png")
-    #     metrics_image(self.cal, cfg.results_path_final + "/calibration_metrics.png")
-    #     metrics_image(self.sharp, cfg.results_path_final + "/sharpness_metrics.png")
-    #     metrics_image(self.score, cfg.results_path_final + "/score_metrics.png")
-    #
-    #     # Functions applicable to all prob_metric_models
-    #     total_uncertainty_cap_final(self.df_pred, cfg.img_path_final)
-    #     model_cal_sharp(self.df_pred, cfg.img_path_final)
-    #
-    #     # Aleatoric and Epistemic Uncertainty for each profile
-    #     uncertainty_pred_cap_final(self.df_pred, cfg.img_path_final)
 
     def get_metrics(self, prior_predictive_check=False):
         self.logger.info("Getting metrics...")
 
         # Get different metrics
-        self.acc, self.cal, self.sharp, self.score = get_prob_metrics_cap(self.df_pred)
+        pipeline.acc, pipeline.cal, pipeline.sharp, pipeline.score = get_prob_metrics_cap_final(pipeline.df_pred)
 
+        # Plot training history
         if prior_predictive_check == False:
-            # Plot training history
-            plot_history(self.history, cfg.img_path_final)
+            plot_history(pipeline.history, cfg.img_path_final)
 
         # Generate and save images for each set of metrics
         metrics_image(self.acc, cfg.results_path_final + "/accuracy_metrics.png")
@@ -289,11 +264,36 @@ class Pipeline:
         metrics_image(self.score, cfg.results_path_final + "/score_metrics.png")
 
         # Functions applicable to all prob_metric_models
-        total_uncertainty_cap(self.df_pred, cfg.img_path_final)
+        total_uncertainty_cap_final(self.df_pred, cfg.img_path_final)
         model_cal_sharp(self.df_pred, cfg.img_path_final)
 
         # Aleatoric and Epistemic Uncertainty for each profile
-        uncertainty_pred_cap(self.df_pred, cfg.img_path_final)
+        uncertainty_pred_cap_final(self.df_pred, cfg.img_path_final)
+
+    # def get_metrics(self, prior_predictive_check=False):
+    #     self.logger.info("Getting metrics...")
+    #
+    #     self.pred_model.prior_predictive_check(self.X_test, self.y_test, 100)
+    #
+    #     # Get different metrics
+    #     self.acc, self.cal, self.sharp, self.score = get_prob_metrics_cap(self.df_pred)
+    #
+    #     if prior_predictive_check == False:
+    #         # Plot training history
+    #         plot_history(self.history, cfg.img_path_final)
+    #
+    #     # Generate and save images for each set of metrics
+    #     metrics_image(self.acc, cfg.results_path_final + "/accuracy_metrics.png")
+    #     metrics_image(self.cal, cfg.results_path_final + "/calibration_metrics.png")
+    #     metrics_image(self.sharp, cfg.results_path_final + "/sharpness_metrics.png")
+    #     metrics_image(self.score, cfg.results_path_final + "/score_metrics.png")
+    #
+    #     # Functions applicable to all prob_metric_models
+    #     total_uncertainty_cap(self.df_pred, cfg.img_path_final)
+    #     model_cal_sharp(self.df_pred, cfg.img_path_final)
+    #
+    #     # Aleatoric and Epistemic Uncertainty for each profile
+    #     uncertainty_pred_cap(self.df_pred, cfg.img_path_final)
 
 
     def mlflow_save_params_metrics(self, prior_predictive_check=False):
@@ -344,16 +344,11 @@ if __name__ == '__main__':
 
     with mlflow.start_run(experiment_id=experiment_id, run_name=f"{cfg.mlflow_final_run_name}"):
         pipeline = Pipeline(train)
-        pipeline.load_data(proccesing=False)
-        pipeline.preprocessing(proccesing=False)
-        pipeline.split_data(split=False)
-        pipeline.model_training(prior_predictive_check=True)
-        pipeline.model_evaluation()
-        # pipeline.get_metrics(prior_predictive_check=True)
-        # pipeline.mlflow_save_params_metrics(prior_predictive_check=True)
+        pipeline.load_data(proccesing=True)
+        pipeline.preprocessing(proccesing=True)
+        # pipeline.split_data(split=True)
+        # pipeline.model_training(prior_predictive_check=False)
+        # pipeline.model_evaluation()
+        # pipeline.get_metrics(prior_predictive_check=False)
+        # pipeline.mlflow_save_params_metrics(prior_predictive_check=False)
         # pipeline.mlflow_save_artifacts()
-
-
-# %%
-# pipeline.pred_model.prior_predictive_check(pipeline.X_test, pipeline.y_test, cfg.img_path_final, 100)
-

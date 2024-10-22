@@ -55,51 +55,71 @@ class BCNN:
         dense2_kernel_prior = create_custom_prior_flipout(weights_biases[2][0], weights_biases[2][1])
         dense2_bias_prior = create_custom_prior_flipout(weights_biases[2][2], weights_biases[2][3])
 
+        # Create physics based custom trainable posteriors
+        conv_kernel_posterior = create_custom_posterior_flipout(weights_biases[0][0], weights_biases[0][1])
+        conv_bias_posterior = create_custom_posterior_flipout(weights_biases[0][2], weights_biases[0][3])
+        dense1_kernel_posterior = create_custom_posterior_flipout(weights_biases[1][0], weights_biases[1][1])
+        dense1_bias_posterior = create_custom_posterior_flipout(weights_biases[1][2], weights_biases[1][3])
+        dense2_kernel_posterior = create_custom_posterior_flipout(weights_biases[2][0], weights_biases[2][1])
+        dense2_bias_posterior = create_custom_posterior_flipout(weights_biases[2][2], weights_biases[2][3])
+
         self.model = Sequential([
-            tfpl.Convolution1DFlipout(
+            tfpl.Convolution1DReparameterization(
                 input_shape=self.input_shape, filters=params["filter_1D"],
                 kernel_size=params["Kernel_size_1D"], activation=params["activation"],
-                # kernel_prior_fn=tfpl.default_multivariate_normal_fn,
                 kernel_prior_fn=conv_kernel_prior,
-                kernel_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
-                # kernel_posterior_fn=isotropic_normal_posterior,
+                # kernel_prior_fn=isotropic_gaussian_prior,
+                # kernel_prior_fn=laplace_prior,
+                kernel_posterior_fn=conv_kernel_posterior,
+                # kernel_posterior_fn=isotropic_posterior_fn(scale=1e-5),
+                # kernel_posterior_fn=laplace_posterior,
                 kernel_divergence_fn=kl_divergence_fn,
-                # bias_prior_fn=tfpl.default_multivariate_normal_fn,
                 bias_prior_fn=conv_bias_prior,
-                bias_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
-                # bias_posterior_fn=isotropic_normal_posterior,
+                # bias_prior_fn=isotropic_gaussian_prior,
+                # bias_prior_fn=laplace_prior,
+                bias_posterior_fn=conv_bias_posterior,
+                # bias_posterior_fn=isotropic_posterior_fn(scale=1e-5),
+                # bias_posterior_fn=laplace_posterior,
                 bias_divergence_fn=kl_divergence_fn,
             ),
 
             GlobalAveragePooling1D(),
             Flatten(),
-            tfpl.DenseFlipout(
+            tfpl.DenseReparameterization(
                 units=params["FC_layer1"],  # Outputting mean and variance
                 activation=params["activation"],
-                # kernel_prior_fn=tfpl.default_multivariate_normal_fn,
                 kernel_prior_fn=dense1_kernel_prior,
-                kernel_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
-                # kernel_posterior_fn=isotropic_normal_posterior,
+                # kernel_prior_fn=isotropic_gaussian_prior,
+                # kernel_prior_fn=laplace_prior,
+                kernel_posterior_fn=dense1_kernel_posterior,
+                # kernel_posterior_fn=isotropic_posterior_fn(scale=1e-5),
+                # kernel_posterior_fn=laplace_posterior,
                 kernel_divergence_fn=kl_divergence_fn,
-                # bias_prior_fn=tfpl.default_multivariate_normal_fn,
                 bias_prior_fn=dense1_bias_prior,
-                bias_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
-                # bias_posterior_fn=isotropic_normal_posterior,
+                # bias_prior_fn=isotropic_gaussian_prior,
+                # bias_prior_fn=laplace_prior,
+                bias_posterior_fn=dense1_bias_posterior,
+                # bias_posterior_fn=isotropic_posterior_fn(scale=1e-5),
+                # bias_posterior_fn=laplace_posterior,
                 bias_divergence_fn=kl_divergence_fn,
             ),
 
-            tfpl.DenseFlipout(
+            tfpl.DenseReparameterization(
                 units=2,  # Outputting mean and variance
                 activation=None,
-                # kernel_prior_fn=tfpl.default_multivariate_normal_fn,
                 kernel_prior_fn=dense2_kernel_prior,
-                kernel_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
-                # kernel_posterior_fn=isotropic_normal_posterior,
+                # kernel_prior_fn=isotropic_gaussian_prior,
+                # kernel_prior_fn=laplace_prior,
+                kernel_posterior_fn=dense2_kernel_posterior,
+                # kernel_posterior_fn=isotropic_posterior_fn(scale=1e-5),
+                # kernel_posterior_fn=laplace_posterior,
                 kernel_divergence_fn=kl_divergence_fn,
-                # bias_prior_fn=tfpl.default_multivariate_normal_fn,
                 bias_prior_fn=dense2_bias_prior,
-                bias_posterior_fn=tfpl.default_mean_field_normal_fn(is_singular=False),
-                # bias_posterior_fn=isotropic_normal_posterior,
+                # bias_prior_fn=isotropic_gaussian_prior,
+                # bias_prior_fn=laplace_prior,
+                bias_posterior_fn=dense2_bias_posterior,
+                # bias_posterior_fn=isotropic_posterior_fn(scale=1e-5),
+                # bias_posterior_fn=laplace_posterior,
                 bias_divergence_fn=kl_divergence_fn,
             ),
             tfpl.DistributionLambda(lambda t: tfd.Normal(
@@ -123,7 +143,7 @@ class BCNN:
         for layer, wb in zip(flipout_layers, weights_biases):
             layer.set_weights(wb)
 
-    def prior_predictive_check(self, x_test, y_test, img_path, num_samples=100):
+    def prior_predictive_check(self, x_test, y_test, num_samples=100):
         prior_predictive_samples = []
         for _ in range(num_samples):
             y_pred = self.model(x_test)
@@ -131,17 +151,19 @@ class BCNN:
 
         prior_predictive_samples = np.array(prior_predictive_samples)
 
+        # Reshape to (1, num_samples, length of x_test)
+        prior_predictive_samples = prior_predictive_samples.reshape(1, num_samples, -1)
+
         prior_trace = az.from_dict(
             observed_data={"observations": y_test},
-            prior_predictive={"observations": prior_predictive_samples[np.newaxis, ...]},  # Add a dummy 'chain' dimension
+            prior_predictive={"observations": prior_predictive_samples},
             coords={"observation": np.arange(len(y_test))},
             dims={"observations": ["observation"]}
         )
 
-        az.plot_ppc(prior_trace, group="prior", num_pp_samples=100)
+        az.plot_ppc(prior_trace, group="prior", observed=True, num_pp_samples=20)
         plt.title("Prior Predictive Check")
-        plt.show()
-        plt.savefig(f"{img_path}/Prior_predictive_check.png")
+        plt.savefig(f"./results/final/experiment/img/Prior_predictive_check.png")
 
 
     def train_model(self, X_train, Y_train, check_path, history_path):
@@ -226,3 +248,4 @@ class BCNN:
             'Aleatoric': np.squeeze(np.sqrt(aleatoric_variance)),
             'Total_Unc': np.squeeze(np.sqrt(total_variance))
         }
+

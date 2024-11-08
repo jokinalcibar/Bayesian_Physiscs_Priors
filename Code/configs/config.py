@@ -7,10 +7,11 @@ remote_server_uri = "./results/mlruns"
 # Name to register trained model under in MLflow or similar system
 registered_model_name = "Compute_Physics_Priors"
 registered_final_model_name = "Physics_Guided_BCNN"
+registered_benchmark_model_name = "Physics_Informed_BCNN"
 
 # Name for the MLflow run, used for logging purposes
 mlflow_run_name = "Training_seed_58"
-mlflow_final_run_name = "B0006 posterior pred check physic"
+mlflow_final_run_name = "RW13 posterior pred check isotropic"
 
 # Path for the dataset used in the project
 simulation_dataset_path = "./data/raw/battery_simulations_dataset.csv"
@@ -20,7 +21,7 @@ RW_fine_tuning_dataset_path = "./data/raw/rw_real_dataset.xlsx"
 # Path for the dataset processed
 processed_simulation_data_path = "./data/processed/processed_dataset.xlsx"
 processed_cte_real_data_path = "./data/processed/processed_cte_real_dataset.xlsx"
-processed_rw_real_data_path = "./data/processed/processed_rw_real_dataset.xlsx"
+processed_rw_real_data_path = "./data/processed/processed_rw_real_dataset_10_Cycle.xlsx"
 
 ##################################################################################
 ####################### Physics-Priors Results ###################################

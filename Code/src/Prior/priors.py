@@ -116,7 +116,8 @@ def laplace_posterior(dtype, shape, name, trainable, add_variable_fn):
     loc = add_variable_fn(
         name=f'{name}_loc',
         shape=shape,
-        initializer=tf.initializers.zeros(),
+        # initializer=tf.initializers.zeros(),
+        initializer=tf.constant_initializer(0.01),
         dtype=dtype,
         trainable=trainable
     )
@@ -125,7 +126,7 @@ def laplace_posterior(dtype, shape, name, trainable, add_variable_fn):
         name=f'{name}_untransformed_scale',
         shape=shape,
         # initializer=tf.initializers.ones(),
-        initializer=tf.initializers.constant(np.log(np.expm1(1e-5))),
+        initializer=tf.initializers.constant(np.log(np.expm1(1e-3))),
         dtype=dtype,
         trainable=trainable
     )

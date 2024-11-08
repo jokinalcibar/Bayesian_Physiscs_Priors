@@ -10,6 +10,10 @@ import seaborn as sns
 # %% imports
 import tensorflow as tf
 import tensorflow_probability as tfp
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+import os
 
 tfd = tfp.distributions
 tfpl = tfp.layers
@@ -48,8 +52,10 @@ def plot_weight_posteriors(names, qm_vals, qs_vals, save_fig_path, fname):
     # axs[1].set_xlim([0, 2.])
 
     plt.tight_layout()
-    plt.savefig(f"{save_fig_path}/{fname}.png")  # Save the figure to the specified path
+    # plt.savefig(f"{save_fig_path}/{fname}.png")  # Save the figure to the specified path
+    plt.show()
     plt.close(fig)  # Close the plot to free up memory
+
 
 
 # def plot_weight_posteriors(names, qm_vals, qs_vals, fname):
@@ -72,3 +78,34 @@ def plot_weight_posteriors(names, qm_vals, qs_vals, save_fig_path, fname):
 #     fig.tight_layout()
 #     canvas.print_figure(fname, format="png")
 #     print("saved {}".format(fname))
+
+
+np.random.seed(42)
+
+# Generate three sets of weights with different distributions
+# Layer 1: Normal distribution with mean 0 and std 0.5
+layer1_means = np.random.normal(0, 0.5, size=1000)
+layer1_stds = np.abs(np.random.normal(0.3, 0.1, size=1000))
+
+# Layer 2: Normal distribution with mean 0.5 and std 0.3
+layer2_means = np.random.normal(0.5, 0.3, size=1000)
+layer2_stds = np.abs(np.random.normal(0.5, 0.15, size=1000))
+
+# Layer 3: Mixture of two normals for means
+layer3_means = np.concatenate([
+    np.random.normal(-0.5, 0.2, size=500),
+    np.random.normal(0.5, 0.2, size=500)
+])
+layer3_stds = np.abs(np.random.normal(0.7, 0.2, size=1000))
+
+# Prepare inputs for the plotting function
+names = ['Layer 1', 'Layer 2', 'Layer 3']
+qm_vals = [layer1_means, layer2_means, layer3_means]
+qs_vals = [layer1_stds, layer2_stds, layer3_stds]
+
+
+# Create output directory if it doesn't exist
+output_dir = "weight_plots"
+
+# Call the plotting function
+plot_weight_posteriors(names, qm_vals, qs_vals, output_dir, "weight_distributions")

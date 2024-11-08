@@ -153,6 +153,28 @@ def normalize_data(X_train: np.ndarray, X_test: np.ndarray) -> (np.ndarray, np.n
     return normalized_train.reshape(original_shape_train), normalized_test.reshape(original_shape_test)
 
 
+def normalize_y_data(y_train, y_test):
+    """
+    Normalizes y_train and y_test arrays using MinMaxScaler based on y_train scaling.
+
+    Parameters:
+    y_train (np.ndarray): Training data array.
+    y_test (np.ndarray): Testing data array.
+
+    Returns:
+    np.ndarray: Normalized training data.
+    np.ndarray: Normalized testing data.
+    """
+    # Initialize the MinMaxScaler
+    scaler = MinMaxScaler()
+
+    # Fit the scaler on the training data and transform
+    y_train_normalized = scaler.fit_transform(y_train.reshape(-1, 1)).flatten()
+
+    # Transform the test data using the scaler fitted on training data
+    y_test_normalized = scaler.transform(y_test.reshape(-1, 1)).flatten()
+
+    return y_train_normalized, y_test_normalized
 
 
 class BatterySelector:

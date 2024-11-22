@@ -7,11 +7,12 @@ remote_server_uri = "./results/mlruns"
 # Name to register trained model under in MLflow or similar system
 registered_model_name = "Compute_Physics_Priors"
 registered_final_model_name = "Physics_Guided_BCNN"
-registered_benchmark_model_name = "Physics_Informed_BCNN"
+registered_benchmark_1_model_name = "Benchmark_Physics_Constraint"
+registered_benchmark_2_model_name = "Benchmark_Informative_Prior"
 
 # Name for the MLflow run, used for logging purposes
 mlflow_run_name = "Training_seed_58"
-mlflow_final_run_name = "RW13 posterior pred check isotropic"
+mlflow_final_run_name = "RW16 posterior pred check physic"
 
 # Path for the dataset used in the project
 simulation_dataset_path = "./data/raw/battery_simulations_dataset.csv"

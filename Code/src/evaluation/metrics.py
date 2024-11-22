@@ -41,6 +41,7 @@ def get_metrics(df_pred):
         df = pd.concat([df, metrics], axis=1)
     return df_result
 
+
 def get_prob_metrics_cap_final(df_pred):
     """
        Calculate Mean Absolute Error (MAE), Root Mean Square Error (RMSE).
@@ -51,24 +52,65 @@ def get_prob_metrics_cap_final(df_pred):
        Returns:
        Dataframe: MAE, RMSE.
        """
-    df_result = pd.DataFrame()
-    df_result["Battery"] = [df_pred['Battery'][0]]
-    std = df_pred['Total_Unc']
-    metrics = uct.metrics.get_all_metrics(df_pred["Pred_mean"].values[::], std.values[::],
-                                          df_pred["Actual"].values[::])
 
-    metrics["accuracy"]["mse"] = ((df_pred['Actual'] - df_pred['Pred_mean']) ** 2).mean()
+    accuracy_list = []
+    calibration_list = []
+    sharpness_list = []
+    scoring_list = []
+    for batt in df_pred['Battery'].unique():
+        df = df_pred[df_pred["Battery"] == batt]
+        df.reset_index(inplace=True, drop=True)
+        metrics = uct.metrics.get_all_metrics(df["Pred_mean"].values[::], df["Total_Unc"].values[::],
+                                              df["Actual"].values[::])
 
-    df_acc = pd.DataFrame(metrics["accuracy"], index=[0])
-    df_acc = pd.concat([df_result, df_acc], axis=1)
-    df_cal = pd.DataFrame(metrics["avg_calibration"], index=[0])
-    df_cal = pd.concat([df_result, df_cal], axis=1)
-    df_sharp = pd.DataFrame(metrics["sharpness"], index=[0])
-    df_sharp = pd.concat([df_result, df_sharp], axis=1)
-    df_score = pd.DataFrame(metrics["scoring_rule"], index=[0])
-    df_score = pd.concat([df_result, df_score], axis=1)
+        metrics["accuracy"]["mse"] = ((df['Actual'] - df['Pred_mean']) ** 2).mean()
+
+        metrics["accuracy"]["battery"] = batt
+        metrics["avg_calibration"]["battery"] = batt
+        metrics["sharpness"]["battery"] = batt
+        metrics["scoring_rule"]["battery"] = batt
+
+        accuracy_list.append(metrics["accuracy"])
+        calibration_list.append(metrics["avg_calibration"])
+        sharpness_list.append(metrics["sharpness"])
+        scoring_list.append(metrics["scoring_rule"])
+
+    df_acc = pd.DataFrame(accuracy_list)
+    df_cal = pd.DataFrame(calibration_list)
+    df_sharp = pd.DataFrame(sharpness_list)
+    df_score = pd.DataFrame(scoring_list)
 
     return df_acc, df_cal, df_sharp, df_score
+#
+# def get_prob_metrics_cap_final(df_pred):
+#     """
+#        Calculate Mean Absolute Error (MAE), Root Mean Square Error (RMSE).
+#
+#        Parameters:
+#        df_pred (pd.Dataframe): True labels, Prediction.
+#
+#        Returns:
+#        Dataframe: MAE, RMSE.
+#        """
+#     df_result = pd.DataFrame()
+#     df_result["Battery"] = [df_pred['Battery'][0]]
+#     std = df_pred['Total_Unc']
+#     metrics = uct.metrics.get_all_metrics(df_pred["Pred_mean"].values[::], std.values[::],
+#                                           df_pred["Actual"].values[::])
+#
+#
+#     metrics["accuracy"]["mse"] = ((df_pred['Actual'] - df_pred['Pred_mean']) ** 2).mean()
+#
+#     df_acc = pd.DataFrame(metrics["accuracy"], index=[0])
+#     df_acc = pd.concat([df_result, df_acc], axis=1)
+#     df_cal = pd.DataFrame(metrics["avg_calibration"], index=[0])
+#     df_cal = pd.concat([df_result, df_cal], axis=1)
+#     df_sharp = pd.DataFrame(metrics["sharpness"], index=[0])
+#     df_sharp = pd.concat([df_result, df_sharp], axis=1)
+#     df_score = pd.DataFrame(metrics["scoring_rule"], index=[0])
+#     df_score = pd.concat([df_result, df_score], axis=1)
+#
+#     return df_acc, df_cal, df_sharp, df_score
 
 def get_prob_metrics_cap(df_pred):
     """

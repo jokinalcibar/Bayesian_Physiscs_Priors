@@ -168,3 +168,101 @@ def horseshoe_prior(dtype, shape, name, trainable, add_variable_fn):
 
 
 
+# %% Multivariate Low Rank distribution for Benchmarking
+
+def get_distribution(self):
+    """Return prior distribution"""
+    # For low-rank plus diagonal structure:
+    # Σ = VV^T + σ²I where V is the low-rank factor
+    return tfd.MultivariateNormalDiagPlusLowRank(
+        loc=self.mu,  # mean vector
+        scale_diag=tf.fill([self.param_size], self.sigma),  # diagonal part (σ²I)
+        scale_perturb_factor=self.V  # low-rank part (V for VV^T)
+    )
+
+
+def low_rank_posterior(dtype, shape, name, trainable, add_variable_fn, rank=10):
+    # Calculate total parameters
+    param_size = np.prod(shape)
+
+    # Create mean (loc) variable
+    loc = add_variable_fn(
+        name=f'{name}_loc',
+        shape=shape,
+        initializer=tf.constant_initializer(0.01),
+        dtype=dtype,
+        trainable=trainable
+    )
+
+    # Create diagonal scale variable
+    scale_diag = add_variable_fn(
+        name=f'{name}_scale_diag',
+        shape=[param_size],
+        initializer=tf.initializers.constant(np.log(np.expm1(1e-3))),
+        dtype=dtype,
+        trainable=trainable
+    )
+
+    # Create low-rank factor variable
+    scale_perturb_factor = add_variable_fn(
+        name=f'{name}_scale_perturb_factor',
+        shape=[param_size, rank],
+        initializer=tf.initializers.random_normal(stddev=0.01),
+        dtype=dtype,
+        trainable=trainable
+    )
+
+    # Reshape loc to match distribution requirements
+    loc_reshape = tf.reshape(loc, [-1])
+
+    return tfd.MultivariateNormalDiagPlusLowRank(
+        loc=loc_reshape,
+        scale_diag=tf.nn.softplus(scale_diag),
+        scale_perturb_factor=scale_perturb_factor
+    )
+
+
+def make_informative_prior_fn(trained_posterior):
+    def prior_fn(dtype, shape, name, trainable, add_variable_fn):
+        return trained_posterior
+    return prior_fn
+
+
+def make_informative_posterior_fn(trained_posterior):
+    def get_weight_posterior(dtype, shape, name, trainable, add_variable_fn):
+        # Extract parameters from trained posterior
+        weights = trained_posterior.mean().numpy()
+        scales = trained_posterior.stddev().numpy()
+
+        # Initialize loc (mean) parameter
+        loc = add_variable_fn(
+            name=f"{name}_loc",
+            shape=shape,
+            initializer=tf.initializers.constant(weights),
+            dtype=dtype,
+            trainable=trainable
+        )
+
+        # Initialize untransformed scale parameter
+        untransformed_scale = add_variable_fn(
+            name=f"{name}_untransformed_scale",
+            shape=shape,
+            initializer=tf.initializers.constant(tfb.Softplus().inverse(scales)),
+            dtype=dtype,
+            trainable=trainable
+        )
+
+        scale = tfp.util.DeferredTensor(
+            untransformed_scale,
+            lambda x: (np.finfo(dtype.as_numpy_dtype).eps + tf.nn.softplus(x))
+        )
+
+        # Create new learnable posterior distribution
+        posterior = tfd.Independent(
+            tfd.Normal(loc=loc, scale=scale),
+            reinterpreted_batch_ndims=len(shape)
+        )
+
+        return posterior
+
+    return get_weight_posterior

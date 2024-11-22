@@ -27,7 +27,7 @@ from src.models.BCNN import BCNN
 from src.models.BCNN_physics_priors import BCNN_VI_FO
 # from src.models.Benchmark_pinn import BayesianPINN
 # from src.models.Benchmark_pinn_v2 import BPINN
-from src.models.Benchmark_pinn_v3 import BayesPINN
+from src.models.Benchmark_BCNN_physics_constraint_v2 import BayesPINN
 from src.utils.file_processing import delete_all_files
 from src.utils.mlflow import find_best_run_for_experiment
 
@@ -70,13 +70,15 @@ class Pipeline:
         # self.target = "capacity"
         #
         # self.train_battery_ids = ['B0005', 'B0018', 'B0007', 'B0006']
-        # self.test_battery_id = ['B0005']
+        # self.train_battery_ids = ['B0005', 'B0018', 'B0006']
+        # self.test_battery_id = ['B0007']
 
         self.features = ["current", "voltage", "temperature", "cycle"]
         self.target = "capacity"
 
-        self.train_battery_ids = ['RW14', 'RW15', "RW16", "RW17", 'RW18', "RW19", "RW20"]
-        self.test_battery_id = ["RW13"]
+        # self.train_battery_ids = ["RW13", 'RW14', 'RW15', "RW16", "RW17", 'RW18', "RW19", "RW20"]
+        self.train_battery_ids = ["RW13", "RW14", "RW15", 'RW16', "RW17", 'RW18', "RW19", "RW20"]
+        self.test_battery_id = ["RW16"]
 
         # self.features = ["i", "v", "t", "time"]
         # self.target = "qMobile"
@@ -208,7 +210,7 @@ class Pipeline:
                        "Dropout_1D": 0.1, "Dropout_2D": 0.1, "Dropout_3D": 0,
                        "FC_layer1": 16, "FC_layer2": 8, "epochs": 500, "batch_size": 8, "optimizer": "Adam",
                        "activation": "relu", "learning_rate": 0.01, "betas": (0.8, 0.99), "weight_decay": 1e-6,
-                       "loss": "gaussian_nll", "mc_inference": 100, "lambda_elbo": 1.0, "lambda_phy": 50.0
+                       "loss": "gaussian_nll", "mc_inference": 100, "lambda_elbo": 1.0, "lambda_phy": 5.0
                        }
 
         # Start timing
@@ -243,7 +245,6 @@ class Pipeline:
             self.prior_weights_biases = self.prior_model.get_weights_biases()
 
             # create priors
-            # self.pred_model = BCNN(X_train=self.X_train, params=self.params)
             self.pred_model = BCNN(X_train=self.X_train, weights_biases=self.prior_weights_biases, params=self.params)
 
             if not prior_predictive_check:
@@ -270,14 +271,17 @@ class Pipeline:
         self.testing_time = end_time - start_time  # Testing time in seconds
 
         pipeline.df_pred = pd.DataFrame(pipeline.predictions)
-        pipeline.df_pred['Battery'] = pipeline.test_df['id'].unique()[0]
-        pipeline.df_pred['Cycle'] = pipeline.test_df['cycle'].unique()
+
+        id_counts = pipeline.test_df.groupby('id')['cycle'].nunique()
+        pipeline.df_pred['Battery'] = np.concatenate([np.repeat(id, count) for id, count in id_counts.items()])
+        # pipeline.df_pred['Battery'] = pipeline.test_df['id'].unique()[0]
+        pipeline.df_pred['Cycle'] = np.concatenate(pipeline.test_df.groupby('id')['cycle'].unique().values)
         # self.df_pred['Load_Profile'] = np.repeat(self.test_df['Load_Profile'].unique(), 60)
         # self.df_pred['Ageing_Profile'] = np.tile(self.test_df['Ageing_Profile'].unique(), 10)
         pipeline.df_pred['Actual'] = np.squeeze(pipeline.y_test)
 
-        columns = ['Battery', 'Cycle'] + list(pipeline.predictions.keys()) + ['Actual']
-        pipeline.df_pred = pipeline.df_pred[columns]
+        # columns = ['Battery', 'Cycle'] + list(pipeline.predictions.keys()) + ['Actual']
+        # pipeline.df_pred = pipeline.df_pred[columns]
 
         self.logger.info(f"Evaluation completed in {self.testing_time:.2f} seconds.")
 

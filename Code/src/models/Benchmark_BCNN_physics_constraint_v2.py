@@ -13,9 +13,13 @@ import tensorflow_probability as tfp
 from keras.layers import GlobalAveragePooling1D, Flatten
 from keras.metrics import MeanAbsoluteError, Mean, MeanSquaredError
 from keras.src.engine import data_adapter
+import math
 from Code.src.Prior.priors import *
 import arviz as az
 import matplotlib.pyplot as plt
+from keras.engine.data_adapter import TensorLikeDataAdapter
+from keras.engine.data_adapter import _get_tensor_types, _process_tensorlike, broadcast_sample_weight_modes, pack_x_y_sample_weight, _check_data_cardinality
+from keras.engine import training_utils
 
 import Code.configs.config as cfg
 from Code.src.utils.file_processing import delete_all_files
@@ -26,11 +30,49 @@ tfd = tfp.distributions
 tfpl = tfp.layers
 
 
+class FeatureExtractor(tf.keras.Model):
+    def __init__(self, input_shape, params):
+        super().__init__()
+        self.input_shp = input_shape
+        self.params = params
+
+        kl_divergence_fn = lambda q, p, _: tfd.kl_divergence(q, p) / input_shape.shape[0]
+
+        # Use the same convolutional layer setup as in BayesPINN
+        self.conv1d = tf.keras.layers.Conv1D(
+            input_shape=self.input_shp,
+            filters=params["filter_1D"],
+            kernel_size=params["Kernel_size_1D"],
+            activation=params["activation"]
+        )
+
+        self.conv1d = tfpl.Convolution1DReparameterization(
+            input_shape=self.input_shp, filters=params["filter_1D"],
+            kernel_size=params["Kernel_size_1D"], activation=params["activation"],
+            kernel_prior_fn=isotropic_gaussian_prior,
+            kernel_posterior_fn=isotropic_posterior_fn(scale=1e-2),
+            kernel_divergence_fn=kl_divergence_fn,
+            bias_prior_fn=isotropic_gaussian_prior,
+            bias_posterior_fn=isotropic_posterior_fn(scale=1e-2),
+            bias_divergence_fn=kl_divergence_fn,
+        )
+
+        self.global_avg = tf.keras.layers.GlobalAveragePooling1D()
+        self.flatten = tf.keras.layers.Flatten()
+
+    def call(self, inputs, training=None, mask=None):
+        x = self.conv1d(inputs)
+        x = self.global_avg(x)
+        x = self.flatten(x)
+        return x
+
+
+
 class BayesPINN(tf.keras.Model):
     def __init__(self, X_train, params):
         super().__init__()
         # X_train = (926,4385,4)
-        self.input_shp = X_train.shape[1:]  # (4385,4)
+        self.input_shp = X_train.shape[1:]
         self.params = params
         self.history = None
         self.loss_tracker = Mean(name="loss")
@@ -41,6 +83,12 @@ class BayesPINN(tf.keras.Model):
         # Create the model layers directly as class attributes instead of a Sequential model
         kl_divergence_fn = lambda q, p, _: tfd.kl_divergence(q, p) / X_train.shape[0]
 
+        # self.conv1d = tf.keras.layers.Conv1D(
+        #     input_shape=self.input_shp,
+        #     filters=params["filter_1D"],
+        #     kernel_size=params["Kernel_size_1D"],
+        #     activation=params["activation"]
+        # )
 
         self.conv1d = tfpl.Convolution1DReparameterization(
             input_shape=self.input_shp, filters=params["filter_1D"],
@@ -163,7 +211,6 @@ class BayesPINN(tf.keras.Model):
         # tf.print("Number of valid pairs:", num_valid)
         # tf.print("Mean penalty:", total_penalty / num_valid)
 
-
         return total_loss
 
     @property
@@ -218,7 +265,8 @@ class BayesPINN(tf.keras.Model):
             epochs=self.params["epochs"],
             callbacks=callbacks,
             validation_split=0.2,
-            shuffle=False,
+            # shuffle='batch',
+            shuffle=True,
             verbose=True)
 
         print('** Final loss: {} **'.format(np.min(self.history.history['loss'])))

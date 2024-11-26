@@ -31,14 +31,14 @@ tfpl = tfp.layers
 
 
 class FeatureExtractor(tf.keras.Model):
-    def __init__(self, input_shape, params):
+    def __init__(self, X_train, params):
         super().__init__()
-        self.input_shp = input_shape
+        self.input_shp = X_train.shape[1:]  # X_train shape ndarray(2400,3955,4)
         self.params = params
 
-        kl_divergence_fn = lambda q, p, _: tfd.kl_divergence(q, p) / input_shape.shape[0]
+        kl_divergence_fn = lambda q, p, _: tfd.kl_divergence(q, p) / X_train.shape[0]
 
-        # Use the same convolutional layer setup as in BayesPINN
+
         self.conv1d = tf.keras.layers.Conv1D(
             input_shape=self.input_shp,
             filters=params["filter_1D"],
@@ -46,16 +46,16 @@ class FeatureExtractor(tf.keras.Model):
             activation=params["activation"]
         )
 
-        self.conv1d = tfpl.Convolution1DReparameterization(
-            input_shape=self.input_shp, filters=params["filter_1D"],
-            kernel_size=params["Kernel_size_1D"], activation=params["activation"],
-            kernel_prior_fn=isotropic_gaussian_prior,
-            kernel_posterior_fn=isotropic_posterior_fn(scale=1e-2),
-            kernel_divergence_fn=kl_divergence_fn,
-            bias_prior_fn=isotropic_gaussian_prior,
-            bias_posterior_fn=isotropic_posterior_fn(scale=1e-2),
-            bias_divergence_fn=kl_divergence_fn,
-        )
+        # self.conv1d = tfpl.Convolution1DReparameterization(
+        #     input_shape=self.input_shp, filters=params["filter_1D"],
+        #     kernel_size=params["Kernel_size_1D"], activation=params["activation"],
+        #     kernel_prior_fn=isotropic_gaussian_prior,
+        #     kernel_posterior_fn=isotropic_posterior_fn(scale=1e-2),
+        #     kernel_divergence_fn=kl_divergence_fn,
+        #     bias_prior_fn=isotropic_gaussian_prior,
+        #     bias_posterior_fn=isotropic_posterior_fn(scale=1e-2),
+        #     bias_divergence_fn=kl_divergence_fn,
+        # )
 
         self.global_avg = tf.keras.layers.GlobalAveragePooling1D()
         self.flatten = tf.keras.layers.Flatten()
@@ -71,8 +71,7 @@ class FeatureExtractor(tf.keras.Model):
 class BayesPINN(tf.keras.Model):
     def __init__(self, X_train, params):
         super().__init__()
-        # X_train = (926,4385,4)
-        self.input_shp = X_train.shape[1:]
+        # X_train = (926,9)
         self.params = params
         self.history = None
         self.loss_tracker = Mean(name="loss")
@@ -83,26 +82,6 @@ class BayesPINN(tf.keras.Model):
         # Create the model layers directly as class attributes instead of a Sequential model
         kl_divergence_fn = lambda q, p, _: tfd.kl_divergence(q, p) / X_train.shape[0]
 
-        # self.conv1d = tf.keras.layers.Conv1D(
-        #     input_shape=self.input_shp,
-        #     filters=params["filter_1D"],
-        #     kernel_size=params["Kernel_size_1D"],
-        #     activation=params["activation"]
-        # )
-
-        self.conv1d = tfpl.Convolution1DReparameterization(
-            input_shape=self.input_shp, filters=params["filter_1D"],
-            kernel_size=params["Kernel_size_1D"], activation=params["activation"],
-            kernel_prior_fn=isotropic_gaussian_prior,
-            kernel_posterior_fn=isotropic_posterior_fn(scale=1e-2),
-            kernel_divergence_fn=kl_divergence_fn,
-            bias_prior_fn=isotropic_gaussian_prior,
-            bias_posterior_fn=isotropic_posterior_fn(scale=1e-2),
-            bias_divergence_fn=kl_divergence_fn,
-        )
-
-        self.global_avg = GlobalAveragePooling1D()
-        self.flatten = Flatten()
 
         self.dense1 = tfpl.DenseReparameterization(
             units=params["FC_layer1"],
@@ -136,10 +115,7 @@ class BayesPINN(tf.keras.Model):
         self.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=self.params["learning_rate"]), loss=negloglik)
 
     def call(self, inputs, training=None, mask=None):
-        x = self.conv1d(inputs)
-        x = self.global_avg(x)
-        x = self.flatten(x)
-        x = self.dense1(x)
+        x = self.dense1(inputs)
         x = self.dense2(x)
         return self.distribution_lambda(x)
 
@@ -155,7 +131,7 @@ class BayesPINN(tf.keras.Model):
         # tf.print("Capacity mean:", capacity_mean)
 
         # Cycles are the last feature
-        cycles = tf.cast(x[:, 0, -1], tf.float32)
+        cycles = tf.cast(x[:, -1], tf.float32)
         # tf.print("cycles:", cycles)
 
         def compute_batch_penalties():

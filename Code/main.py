@@ -201,7 +201,7 @@ class Pipeline:
     #         self.y_train = np.load(os.path.join(cfg.data_path, "y_train.npy"))
     #         self.y_test = np.load(os.path.join(cfg.data_path, "y_test.npy"))
 
-    def model_training(self, prior_predictive_check=False, benchmark_model=False):
+    def model_training(self, prior_predictive_check=False):
         self.logger.info("Training BCNN with Variational Inference --> Flipout")
 
         self.params = {"filter_1D": 8, "filter_2D": 8, "filter_3D": 16,
@@ -213,49 +213,32 @@ class Pipeline:
                        "loss": "gaussian_nll", "mc_inference": 100, "lambda_elbo": 1.0, "lambda_phy": 5.0
                        }
 
-        # Start timing
-        if benchmark_model:
-            # self.pred_model = BayesianPINN(X_train=self.X_train, params=self.params, alpha=1, beta=1, rho=0)
-            self.pred_model = BayesPINN(X_train=self.X_train, params=self.params)
-            # self.pred_model = BPINN(X_train=self.X_train, params=self.params)
+        # Physics-based model initialization
+        self.prior_model = BCNN_VI_FO(X_train=self.X_train, params=self.params)
 
+        # Find best physics-based model
+        exp_id = mlflow.get_experiment_by_name('Compute_Physics_Priors')
+        best_run_id, best_test_loss = find_best_run_for_experiment(exp_id=exp_id.experiment_id,
+                                                                   metric="test_nll",
+                                                                   asc_desc="ASC")
+        # Load physics-based model and get priors
+        artifact_uri = client.get_run(best_run_id).info.artifact_uri
+        weights_uri = os.path.join(artifact_uri, "model_artifact/Checkpoints/aging_capacity.ckpt")
+        self.prior_model.model.load_weights(weights_uri)
+        self.prior_weights_biases = self.prior_model.get_weights_biases()
+
+        # create priors
+        self.pred_model = BCNN(X_train=self.X_train, weights_biases=self.prior_weights_biases, params=self.params)
+
+        if not prior_predictive_check:
             start_time = time.time()
             self.history = self.pred_model.train_model(X_train=self.X_train, Y_train=self.y_train,
                                                        check_path=cfg.checkpoint_path_final,
                                                        history_path=cfg.history_path_final)
-
             end_time = time.time()
             self.training_time = end_time - start_time  # Training time in seconds
             self.logger.info(f"Training completed in {self.training_time:.2f} seconds.")
             self.posterior_weights_bias = pipeline.pred_model.get_weights_biases()
-
-        else:
-            # Physics-based model initialization
-            self.prior_model = BCNN_VI_FO(X_train=self.X_train, params=self.params)
-
-            # Find best physics-based model
-            exp_id = mlflow.get_experiment_by_name('Compute_Physics_Priors')
-            best_run_id, best_test_loss = find_best_run_for_experiment(exp_id=exp_id.experiment_id,
-                                                                       metric="test_nll",
-                                                                       asc_desc="ASC")
-            # Load physics-based model and get priors
-            artifact_uri = client.get_run(best_run_id).info.artifact_uri
-            weights_uri = os.path.join(artifact_uri, "model_artifact/Checkpoints/aging_capacity.ckpt")
-            self.prior_model.model.load_weights(weights_uri)
-            self.prior_weights_biases = self.prior_model.get_weights_biases()
-
-            # create priors
-            self.pred_model = BCNN(X_train=self.X_train, weights_biases=self.prior_weights_biases, params=self.params)
-
-            if not prior_predictive_check:
-                start_time = time.time()
-                self.history = self.pred_model.train_model(X_train=self.X_train, Y_train=self.y_train,
-                                                           check_path=cfg.checkpoint_path_final,
-                                                           history_path=cfg.history_path_final)
-                end_time = time.time()
-                self.training_time = end_time - start_time  # Training time in seconds
-                self.logger.info(f"Training completed in {self.training_time:.2f} seconds.")
-                self.posterior_weights_bias = pipeline.pred_model.get_weights_biases()
 
     def model_evaluation(self):
         self.logger.info("Evaluating model...")
@@ -274,7 +257,6 @@ class Pipeline:
 
         id_counts = pipeline.test_df.groupby('id')['cycle'].nunique()
         pipeline.df_pred['Battery'] = np.concatenate([np.repeat(id, count) for id, count in id_counts.items()])
-        # pipeline.df_pred['Battery'] = pipeline.test_df['id'].unique()[0]
         pipeline.df_pred['Cycle'] = np.concatenate(pipeline.test_df.groupby('id')['cycle'].unique().values)
         # self.df_pred['Load_Profile'] = np.repeat(self.test_df['Load_Profile'].unique(), 60)
         # self.df_pred['Ageing_Profile'] = np.tile(self.test_df['Ageing_Profile'].unique(), 10)
@@ -426,7 +408,7 @@ if __name__ == '__main__':
         pipeline.load_data(proccesing=False)
         pipeline.preprocessing(proccesing=False)
         pipeline.split_data(split=True)
-        pipeline.model_training(prior_predictive_check=False, benchmark_model=False)
+        pipeline.model_training(prior_predictive_check=False)
         pipeline.model_evaluation()
         pipeline.get_metrics(prior_predictive_check=False)
         pipeline.mlflow_save_params_metrics(prior_predictive_check=False)

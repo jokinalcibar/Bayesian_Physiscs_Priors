@@ -52,7 +52,8 @@ class Pipeline:
         self.X_test = None
         self.y_test = None
         self.params = None
-        self.X_features = None
+        self.X_train_features = None
+        self.X_test_features = None
         self.pred_model = None
         self.prior_pred = None
         self.prior_model = None
@@ -81,7 +82,7 @@ class Pipeline:
         self.target = "capacity"
 
         self.train_battery_ids = ["RW13", 'RW14', 'RW15', "RW16", "RW17", "RW18", 'RW19', 'RW20']
-        self.test_battery_id = ["RW16"]
+        self.test_battery_id = ["RW13"]
 
         # self.features = ["i", "v", "t", "time"]
         # self.target = "qMobile"
@@ -150,21 +151,31 @@ class Pipeline:
                        "Dropout_1D": 0.1, "Dropout_2D": 0.1, "Dropout_3D": 0,
                        "FC_layer1": 16, "FC_layer2": 8, "epochs": 500, "batch_size": 8, "optimizer": "Adam",
                        "activation": "relu", "learning_rate": 0.01, "betas": (0.8, 0.99), "weight_decay": 1e-6,
-                       "loss": "gaussian_nll", "mc_inference": 100, "lambda_elbo": 1.0, "lambda_phy": 5.0
+                       "loss": "gaussian_nll", "mc_inference": 100, "lambda_elbo": 1.0, "lambda_phy": 0.0
                        }
-        input_shape = self.X_train.shape[1:]
-        feature_extractor = FeatureExtractor(input_shape, self.params)
+
+        cycles = self.X_train[:, :, -1][:, 0]
+        cycles_column = cycles.reshape(-1, 1)
+
+        # Remove the cycles feature for CNN processing
+        X_train_without_cycles = self.X_train[:, :, :-1]
+
+        # feature_extractor = FeatureExtractor(X_train_without_cycles, self.params)
+        feature_extractor = FeatureExtractor(self.X_train, self.params)
 
         # Extract features
-        self.X_features = feature_extractor.predict(self.X_train)
+        # self.X_train_features = feature_extractor.predict(X_train_without_cycles)
+        self.X_train_features = feature_extractor.predict(self.X_train)
+
+        # self.X_train_features = np.concatenate([self.X_train_features, cycles_column], axis=1)
 
     def model_training(self):
         self.logger.info("Training model")
 
-        self.pred_model = BayesPINN(X_train=self.X_train, params=self.params)
+        self.pred_model = BayesPINN(X_train=self.X_train_features, params=self.params)
 
         start_time = time.time()
-        self.history = self.pred_model.train_model(X_train=self.X_train, Y_train=self.y_train,
+        self.history = self.pred_model.train_model(X_train=self.X_train_features, Y_train=self.y_train,
                                                    check_path=cfg.checkpoint_path_final,
                                                    history_path=cfg.history_path_final)
 
@@ -176,25 +187,38 @@ class Pipeline:
     def model_evaluation(self):
         self.logger.info("Evaluating model...")
 
+        cycles = self.X_test[:, :, -1][:, 0]
+        cycles_column = cycles.reshape(-1, 1)
+
+        # Remove the cycles feature for CNN processing
+        X_test_without_cycles = self.X_test[:, :, :-1]
+
+        feature_extractor = FeatureExtractor(X_test_without_cycles, self.params)
+
+        # Extract features
+        self.X_test_features = feature_extractor.predict(X_test_without_cycles)
+
+        self.X_test_features = np.concatenate([self.X_test_features, cycles_column], axis=1)
+
+
         # Delete results path images to save the new ones
         delete_all_files(cfg.results_path_final)
         start_time = time.time()
-        pipeline.predictions = pipeline.pred_model.evaluate_model(pipeline.X_test,
-                                                                  mc_iterations=pipeline.params["mc_inference"])
+        pipeline.predictions = pipeline.pred_model.evaluate_model(self.X_test_features,
+                                                                  mc_iterations=self.params["mc_inference"])
 
         # pipeline.predictions = pipeline.pred_model.evaluate_model(pipeline.X_test)
         end_time = time.time()
         self.testing_time = end_time - start_time  # Testing time in seconds
 
         pipeline.df_pred = pd.DataFrame(pipeline.predictions)
-        pipeline.df_pred['Battery'] = pipeline.test_df['id'].unique()[0]
-        pipeline.df_pred['Cycle'] = pipeline.test_df['cycle'].unique()
+        id_counts = pipeline.test_df.groupby('id')['cycle'].nunique()
+        pipeline.df_pred['Battery'] = np.concatenate([np.repeat(id, count) for id, count in id_counts.items()])
+        # pipeline.df_pred['Battery'] = pipeline.test_df['id'].unique()[0]
+        pipeline.df_pred['Cycle'] = np.concatenate(pipeline.test_df.groupby('id')['cycle'].unique().values)
         # self.df_pred['Load_Profile'] = np.repeat(self.test_df['Load_Profile'].unique(), 60)
         # self.df_pred['Ageing_Profile'] = np.tile(self.test_df['Ageing_Profile'].unique(), 10)
         pipeline.df_pred['Actual'] = np.squeeze(pipeline.y_test)
-
-        columns = ['Battery', 'Cycle'] + list(pipeline.predictions.keys()) + ['Actual']
-        pipeline.df_pred = pipeline.df_pred[columns]
 
         self.logger.info(f"Evaluation completed in {self.testing_time:.2f} seconds.")
 
@@ -324,8 +348,8 @@ if __name__ == '__main__':
         pipeline.preprocessing(proccesing=False)
         pipeline.split_data(split=True)
         pipeline.feature_extractor()
-        # pipeline.model_training()
-        # pipeline.model_evaluation()
-        # pipeline.get_metrics(prior_predictive_check=False)
-        # pipeline.mlflow_save_params_metrics(prior_predictive_check=False)
-        # pipeline.mlflow_save_artifacts()
+        pipeline.model_training()
+        pipeline.model_evaluation()
+        pipeline.get_metrics(prior_predictive_check=False)
+        pipeline.mlflow_save_params_metrics(prior_predictive_check=False)
+        pipeline.mlflow_save_artifacts()

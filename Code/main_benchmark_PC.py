@@ -27,7 +27,8 @@ from src.evaluation.plots import *
 # from src.models.BCNN_physics_priors import BCNN_VI_FO
 # from src.models.Benchmark_pinn import BayesianPINN
 # from src.models.Benchmark_pinn_v2 import BPINN
-from src.models.Benchmark_BCNN_physics_constraint_v2 import FeatureExtractor, BayesPINN
+# from src.models.Benchmark_BCNN_physics_constraint_v2 import FeatureExtractor, BayesPINN
+from src.models.Benchmark_BCNN_physics_constraint_V3 import BayesPINN
 from src.models.informative_priors import InformativePrior
 from src.models.Benchmark_BCNN_informative_priors import BCNN_informative_priors
 from src.utils.file_processing import delete_all_files
@@ -81,8 +82,9 @@ class Pipeline:
         self.features = ["current", "voltage", "temperature", "cycle"]
         self.target = "capacity"
 
-        self.train_battery_ids = ["RW13", 'RW14', 'RW15', "RW16", "RW17", "RW18", 'RW19', 'RW20']
-        self.test_battery_id = ["RW13"]
+        self.train_battery_ids = ["RW13", 'RW14', 'RW15', "RW16", "RW17", 'RW19', 'RW20']
+        # self.train_battery_ids = ["RW13", 'RW14', 'RW15', "RW16", "RW17"]
+        self.test_battery_id = ["RW18"]
 
         # self.features = ["i", "v", "t", "time"]
         # self.target = "qMobile"
@@ -112,7 +114,7 @@ class Pipeline:
         print("Train test split...")
 
         rw18_mask = (pipeline.data_padded["id"] == 'RW18')
-        pipeline.data_padded = pipeline.data_padded[~(rw18_mask & (pipeline.data_padded['cycle'] < 130))]
+        pipeline.data_padded = pipeline.data_padded[~(rw18_mask & (pipeline.data_padded['cycle'] < 150))]
 
         # Filter data for training and testing sets
         pipeline.train_df = pipeline.data_padded[pipeline.data_padded['id'].isin(pipeline.train_battery_ids)]
@@ -144,38 +146,23 @@ class Pipeline:
             self.y_test = np.load(os.path.join(cfg.data_path_final, "y_test.npy"))
 
 
-    def feature_extractor(self):
+    def model_training(self):
+        self.logger.info("Training model")
+
         self.params = {"filter_1D": 8, "filter_2D": 8, "filter_3D": 16,
                        "Kernel_size_1D": 1, "Kernel_size_2D": 2, "Kernel_size_3D": 2,
                        "padding": "same", "Initializer": "GlorotUniform",
                        "Dropout_1D": 0.1, "Dropout_2D": 0.1, "Dropout_3D": 0,
-                       "FC_layer1": 16, "FC_layer2": 8, "epochs": 500, "batch_size": 8, "optimizer": "Adam",
+                       "FC_layer1": 16, "FC_layer2": 8, "epochs": 100, "batch_size": 8, "optimizer": "Adam",
                        "activation": "relu", "learning_rate": 0.01, "betas": (0.8, 0.99), "weight_decay": 1e-6,
-                       "loss": "gaussian_nll", "mc_inference": 100, "lambda_elbo": 1.0, "lambda_phy": 0.0
+                       "loss": "gaussian_nll", "mc_inference": 100, "lambda_elbo": 1, "lambda_phy": 50
                        }
 
-        cycles = self.X_train[:, :, -1][:, 0]
-        cycles_column = cycles.reshape(-1, 1)
-
-        # Remove the cycles feature for CNN processing
-        X_train_without_cycles = self.X_train[:, :, :-1]
-
-        # feature_extractor = FeatureExtractor(X_train_without_cycles, self.params)
-        feature_extractor = FeatureExtractor(self.X_train, self.params)
-
-        # Extract features
-        # self.X_train_features = feature_extractor.predict(X_train_without_cycles)
-        self.X_train_features = feature_extractor.predict(self.X_train)
-
-        # self.X_train_features = np.concatenate([self.X_train_features, cycles_column], axis=1)
-
-    def model_training(self):
-        self.logger.info("Training model")
-
+        self.X_train_features = self.X_train[:, :, :-1]
         self.pred_model = BayesPINN(X_train=self.X_train_features, params=self.params)
 
         start_time = time.time()
-        self.history = self.pred_model.train_model(X_train=self.X_train_features, Y_train=self.y_train,
+        self.history = self.pred_model.train_model(X_train=self.X_train, Y_train=self.y_train,
                                                    check_path=cfg.checkpoint_path_final,
                                                    history_path=cfg.history_path_final)
 
@@ -187,25 +174,15 @@ class Pipeline:
     def model_evaluation(self):
         self.logger.info("Evaluating model...")
 
-        cycles = self.X_test[:, :, -1][:, 0]
-        cycles_column = cycles.reshape(-1, 1)
-
-        # Remove the cycles feature for CNN processing
-        X_test_without_cycles = self.X_test[:, :, :-1]
-
-        feature_extractor = FeatureExtractor(X_test_without_cycles, self.params)
-
-        # Extract features
-        self.X_test_features = feature_extractor.predict(X_test_without_cycles)
-
-        self.X_test_features = np.concatenate([self.X_test_features, cycles_column], axis=1)
-
+        # self.X_test_features = self.X_test[:, :, :-1]
 
         # Delete results path images to save the new ones
         delete_all_files(cfg.results_path_final)
         start_time = time.time()
-        pipeline.predictions = pipeline.pred_model.evaluate_model(self.X_test_features,
+        pipeline.predictions = pipeline.pred_model.evaluate_model(self.X_test,
                                                                   mc_iterations=self.params["mc_inference"])
+
+
 
         # pipeline.predictions = pipeline.pred_model.evaluate_model(pipeline.X_test)
         end_time = time.time()
@@ -347,7 +324,6 @@ if __name__ == '__main__':
         pipeline.load_data(proccesing=False)
         pipeline.preprocessing(proccesing=False)
         pipeline.split_data(split=True)
-        pipeline.feature_extractor()
         pipeline.model_training()
         pipeline.model_evaluation()
         pipeline.get_metrics(prior_predictive_check=False)

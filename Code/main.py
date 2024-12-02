@@ -73,12 +73,12 @@ class Pipeline:
         # self.train_battery_ids = ['B0005', 'B0018', 'B0006']
         # self.test_battery_id = ['B0007']
 
-        self.features = ["current", "voltage", "temperature", "cycle"]
+        self.features = ["current", "voltage", "temperature", "time"]
         self.target = "capacity"
 
         # self.train_battery_ids = ["RW13", 'RW14', 'RW15', "RW16", "RW17", 'RW18', "RW19", "RW20"]
         self.train_battery_ids = ["RW13", "RW14", "RW15", 'RW16', "RW17", 'RW18', "RW19", "RW20"]
-        self.test_battery_id = ["RW16"]
+        self.test_battery_id = ["RW13"]
 
         # self.features = ["i", "v", "t", "time"]
         # self.target = "qMobile"
@@ -413,3 +413,5 @@ if __name__ == '__main__':
         pipeline.get_metrics(prior_predictive_check=False)
         pipeline.mlflow_save_params_metrics(prior_predictive_check=False)
         pipeline.mlflow_save_artifacts()
+
+

@@ -114,10 +114,28 @@ class BayesPINN(tf.keras.Model):
         negloglik = lambda y, rv_y: -rv_y.log_prob(y)
         self.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=self.params["learning_rate"]), loss=negloglik)
 
+
     def call(self, inputs, training=None, mask=None):
-        x = self.dense1(inputs)
+        # Unpack the inputs
+        # data = inputs[..., :-1]
+        # cycle = inputs[..., -1:]
+        # tf.print("cycle:", cycle)
+
+        data = inputs[:, :, :-1]
+        cycles = inputs[:, :, -1][:, 0]
+        cycles_column = tf.reshape(cycles, (-1, 1))
+
+
+        # Get features from CNN
+        feature_extractor = FeatureExtractor(data, self.params)
+        features = feature_extractor(data)
+
+        # Combine CNN features with cycle data
+        combined = tf.concat([features, cycles_column], axis=1)
+        x = self.dense1(combined)
         x = self.dense2(x)
         return self.distribution_lambda(x)
+
 
 
     def compute_loss(self, x=None, y=None, y_pred=None, sample_weight=None):
@@ -178,16 +196,8 @@ class BayesPINN(tf.keras.Model):
         self.phy_tracker.update_state(monotonic_penalty)
         self.loss_tracker.update_state(total_loss)
 
-        # tf.print("\nDebugging values:")
-        # tf.print("Capacity mean:", capacity_mean)
-        # tf.print("Capacity differences:", capacity_diffs)
-        # tf.print("Valid pairs:", valid_pairs)
-        # tf.print("Individual penalties:", penalties)
-        # tf.print("Total penalty:", total_penalty)
-        # tf.print("Number of valid pairs:", num_valid)
-        # tf.print("Mean penalty:", total_penalty / num_valid)
 
-        return total_loss
+        return elbo
 
     @property
     def metrics(self):

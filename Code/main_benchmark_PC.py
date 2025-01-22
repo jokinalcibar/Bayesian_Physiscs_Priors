@@ -72,8 +72,8 @@ class Pipeline:
         self.training_time = None
         self.testing_time = None
 
-        # self.features = ["current_battery", "voltage_battery", "temp_battery", "cycle"]
-        # self.target = "capacity"
+        self.features = ["current_battery", "voltage_battery", "temp_battery", "cycle"]
+        self.target = "capacity"
 
         # self.train_battery_ids = ['B0005', 'B0018', 'B0007', 'B0006']
         # self.train_battery_ids = ['B0005', 'B0006', 'B0018', 'B0007']
@@ -83,7 +83,6 @@ class Pipeline:
         self.target = "capacity"
 
         self.train_battery_ids = ["RW13", 'RW14', 'RW15', "RW16", "RW17", 'RW19', 'RW20']
-        # self.train_battery_ids = ["RW13", 'RW14', 'RW15', "RW16", "RW17"]
         self.test_battery_id = ["RW18"]
 
         # self.features = ["i", "v", "t", "time"]
@@ -153,7 +152,7 @@ class Pipeline:
                        "Kernel_size_1D": 1, "Kernel_size_2D": 2, "Kernel_size_3D": 2,
                        "padding": "same", "Initializer": "GlorotUniform",
                        "Dropout_1D": 0.1, "Dropout_2D": 0.1, "Dropout_3D": 0,
-                       "FC_layer1": 16, "FC_layer2": 8, "epochs": 100, "batch_size": 8, "optimizer": "Adam",
+                       "FC_layer1": 16, "FC_layer2": 8, "epochs": 150, "batch_size": 8, "optimizer": "Adam",
                        "activation": "relu", "learning_rate": 0.01, "betas": (0.8, 0.99), "weight_decay": 1e-6,
                        "loss": "gaussian_nll", "mc_inference": 100, "lambda_elbo": 1, "lambda_phy": 50
                        }

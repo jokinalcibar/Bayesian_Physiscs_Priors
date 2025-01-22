@@ -66,19 +66,19 @@ class Pipeline:
         self.training_time = None
         self.testing_time = None
 
-        # self.features = ["current_battery", "voltage_battery", "temp_battery", "time"]
-        # self.target = "capacity"
-        #
-        # self.train_battery_ids = ['B0005', 'B0018', 'B0007', 'B0006']
-        # self.train_battery_ids = ['B0005', 'B0018', 'B0006']
-        # self.test_battery_id = ['B0007']
-
-        self.features = ["current", "voltage", "temperature", "time"]
+        self.features = ["current_battery", "voltage_battery", "temp_battery", "time"]
         self.target = "capacity"
 
-        # self.train_battery_ids = ["RW13", 'RW14', 'RW15', "RW16", "RW17", 'RW18', "RW19", "RW20"]
-        self.train_battery_ids = ["RW13", "RW14", "RW15", 'RW16', "RW17", 'RW18', "RW19", "RW20"]
-        self.test_battery_id = ["RW13"]
+        # self.train_battery_ids = ['B0005', 'B0018', 'B0007', 'B0006']
+        self.train_battery_ids = ['B0007', 'B0005', 'B0006']
+        self.test_battery_id = ['B0018']
+
+        # self.features = ["current", "voltage", "temperature", "time"]
+        # self.target = "capacity"
+        #
+        # # self.train_battery_ids = ["RW13", 'RW14', 'RW15', "RW16", "RW17", 'RW18', "RW19", "RW20"]
+        # self.train_battery_ids = ["RW13", "RW14", "RW15", 'RW16', "RW17", 'RW18', "RW19", "RW20"]
+        # self.test_battery_id = ["RW13"]
 
         # self.features = ["i", "v", "t", "time"]
         # self.target = "qMobile"
@@ -102,7 +102,7 @@ class Pipeline:
             # self.data_padded.save in path cfg.processed_data_path
             self.data_padded.to_csv(cfg.processed_rw_real_data_path, index=False)
         else:
-            self.data_padded = pd.read_csv(cfg.processed_rw_real_data_path)
+            self.data_padded = pd.read_csv(cfg.processed_cte_real_data_path)
 
     def split_data(self, split=True):
         print("Train test split...")

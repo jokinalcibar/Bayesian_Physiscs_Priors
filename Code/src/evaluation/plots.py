@@ -67,6 +67,7 @@ def uncertainty_pred_cap_final(df_pred, img_path):
         ax1.legend(loc='best')
         ax1.set_title('Aleatoric', fontsize=20)
         ax1.tick_params(labelsize=12)
+        ax1.grid(False)
         ax2.plot(df_pred["Cycle"], df_pred['Actual'], alpha=1, color=pal[1], label='Ground Truth')
         ax2.plot(df_pred["Cycle"], df_pred['Pred_mean'], lw=1, color=pal[7], label='Expected Value')
         ax2.fill_between(df_pred["Cycle"].to_numpy(), df_pred['Pred_mean'] - df_pred['Epistemic'],
@@ -76,6 +77,7 @@ def uncertainty_pred_cap_final(df_pred, img_path):
         ax2.legend(loc='best')
         ax2.set_title('Epistemic', fontsize=20)
         ax2.tick_params(labelsize=12)
+        ax2.grid(False)
         # Save plot
         fig.savefig(f"{img_path}/Flight_{batt}_Uncer.png")
         plt.close(fig)

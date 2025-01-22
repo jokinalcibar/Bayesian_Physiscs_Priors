@@ -176,7 +176,7 @@ class BayesPINN(tf.keras.Model):
 
         # Update metrics
         self.elbo_tracker.update_state(elbo)
-        self.phy_tracker.update_state(monotonic_penalty)
+        self.phy_tracker.update_state(self.params["lambda_phy"] * monotonic_penalty)
         self.loss_tracker.update_state(total_loss)
 
         return total_loss

@@ -5,11 +5,11 @@ Created on 9/28/24 at 15:10:45
 
 @author: jalcibar
 """
+import random
+
 import numpy as np
 import pandas as pd
 from progpy.models import BatteryElectroChemEOD as Battery
-import matplotlib.pyplot as plt
-import random
 
 # Set a fixed seed for reproducibility
 SEED = 42
@@ -52,7 +52,6 @@ def main():
     for profile_idx in range(NUM_PROFILES):
         load_profile = create_load_profile()
 
-
         def future_load_eqn(t, x=None):
             rng = np.random.RandomState(int(t))
             steps = int(t) + 1
@@ -61,7 +60,6 @@ def main():
             current = load_profile['mean'] + random_walk[-1]
             current = np.clip(current, load_profile['min'], load_profile['max'])
             return BATTERY.InputContainer({'i': current})
-
 
         for i, (R0, qMobile) in enumerate(zip(R0_values, qMobile_values)):
             print(f"Profile {profile_idx + 1}, Battery: R0={R0:.6f}, qMobile={qMobile:.5f}")
@@ -87,12 +85,11 @@ def main():
 
             all_simulation_results.append(simulation_df)
 
-
     final_df = pd.concat(all_simulation_results, ignore_index=True)
 
     # Reorder columns to put identification columns first
     cols = ['cycle', 'Load_Profile', 'Ageing_Profile', 'R0', 'qMobile'] + [col for col in final_df.columns if
-                                                                 col not in ['cycle', 'Load_Profile', 'Ageing_Profile', 'R0', 'qMobile' ]]
+                                                                           col not in ['cycle', 'Load_Profile', 'Ageing_Profile', 'R0', 'qMobile']]
     final_df = final_df[cols]
 
     print("Simulation completed. Final DataFrame shape:", final_df.shape)
@@ -103,5 +100,7 @@ def main():
 if __name__ == "__main__":
     df = main()
     # Save the results to a CSV file
-    df.to_csv('/home/jalcibar/Documents/MGEP Dropbox/Jokin Alcibar Ibarzabal/PhD/PhD Documents/50 - Projects/57 - Journal_2024/Code/data/raw/battery_simulations_dataset.csv', index=False)
+    df.to_csv(
+        '/home/jalcibar/Documents/MGEP Dropbox/Jokin Alcibar Ibarzabal/PhD/PhD Documents/50 - Projects/57 - Journal_2024/Code/data/raw/battery_simulations_dataset.csv',
+        index=False)
     print("Results saved to 'battery_simulations_results.csv'")

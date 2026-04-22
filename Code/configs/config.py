@@ -7,22 +7,30 @@ remote_server_uri = "./results/mlruns"
 # Name to register trained model under in MLflow or similar system
 registered_model_name = "Compute_Physics_Priors"
 registered_final_model_name = "Physics_Guided_BCNN"
+registered_final_model_name_Juan_review = "Physics_Guided_BCNN_Juan"
 registered_benchmark_1_model_name = "Benchmark_Physics_Constraint"
+registered_benchmark_1_model_name_Juan_review = "Benchmark_Physics_Constraint_Juan"
 registered_benchmark_2_model_name = "Benchmark_Informative_Prior"
+registered_benchmark_2_model_name_Juan_review = "Benchmark_Informative_Prior_Juan"
 
 # Name for the MLflow run, used for logging purposes
 mlflow_run_name = "Training_seed_58"
-mlflow_final_run_name = "B00018 posterior pred check physics"
+# mlflow_final_run_name = "B0006 posterior pred check physics"
+mlflow_final_run_name = "wenzhou_01"
 
 # Path for the dataset used in the project
 simulation_dataset_path = "./data/raw/battery_simulations_dataset.csv"
 Const_fine_tuning_dataset_path = "./data/raw/const_real_dataset.xlsx"
 RW_fine_tuning_dataset_path = "./data/raw/rw_real_dataset.xlsx"
+wenzhou_cell_dataset_path = "./data/raw/wenzhou_cell_dataset.csv"
+wenzhou_pack_dataset_path = "./data/raw/wenzhou_pack_dataset.csv"
 
 # Path for the dataset processed
 processed_simulation_data_path = "./data/processed/processed_dataset.xlsx"
 processed_cte_real_data_path = "./data/processed/processed_cte_real_dataset.xlsx"
 processed_rw_real_data_path = "./data/processed/processed_rw_real_dataset_10_Cycle.xlsx"
+processed_wenzhou_cell_data_path = "./data/processed/processed_wenzhou_cell_dataset.xlsx"
+processed_wenzhou_pack_data_path = "./data/processed/processed_wenzhou_pack_dataset.xlsx"
 
 ##################################################################################
 ####################### Physics-Priors Results ###################################

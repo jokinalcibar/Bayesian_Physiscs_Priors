@@ -1,35 +1,90 @@
-# Physics-Guided Bayesian Neural Networks for Battery Health Assessment
+# Bayesian Neural Networks with Physics-Based Priors for Robust Battery Health Assessment
 
-## Overview
+This repository provides the official implementation of the paper:
 
-This project develops a Bayesian Neural Network (BNN) framework enhanced with physics-based priors for assessing the State of Health (SOH) of batteries. Leveraging domain-specific knowledge, these priors guide the learning process, ensuring predictions not only remain probabilistically grounded but also conform to established physical principles.
+> **Bayesian Neural Networks with Physics-Based Priors for Robust Battery Health Assessment**  
+> [Jokin Alcibar, Aitor Aguirre-Ortuzar, Ekhi Zugasti, Chetan Kulkarni, Juan Fernandez, and Jose I. Aizpurua,
+]  
+> Submitted in *IEEE Transactions on Neural Networks and Learning Systems*
 
-## Importance of Physics Priors in Battery SOH Assessment
+## 🧠 Overview
 
-Physics priors integrate fundamental laws of battery chemistry and physics into the predictive model, crucial for several reasons:
+The paper proposes a novel Bayesian Convolutional Neural Network (BCNN) architecture that integrates **physics-based priors** derived from electrochemical battery simulations. These priors are used to regularize the BNN via **Variational Inference** and improve both the **predictive performance** and **uncertainty quantification** in State-of-Health (SOH) estimation of lithium-ion batteries.
 
-### Enhanced Predictive Accuracy
+Our method combines:
+- Aleatoric and epistemic uncertainty modeling
+- Physics-informed prior transfer from simulated electrochemical data
+- Embeds prior knowledge via **KL divergence regularization**
 
-- **Conformance to Physical Laws**: Physics priors ensure that predictions on battery health are always aligned with the underlying chemical and physical behaviors, improving accuracy and reliability.
+## 📁 Repository Structure
 
-### Robust Extrapolation
+- `main.py`: Main pipeline implementing the **proposed method** using physics-based priors.
+- `main_benchmark_IP.py`: Benchmark pipeline using **informative priors** based on monotonic degradation assumptions.
+- `main_benchmark_PC.py`: Benchmark pipeline using **posterior regularization** constraints to enforce physical knowledge during training.
+- `main_physics_priors.py`: Script used to **compute and generate the physics-based priors** from the electrochemical simulations. These priors are then used in `main.py`.
 
-- **Beyond the Training Domain**: Unlike standard BNNs, physics-guided models effectively extrapolate SOH assessments to conditions not explicitly covered in the training data, thanks to the grounding in physical laws.
+## 📊 Datasets
 
-### Improved Model Efficiency
+The experimental evaluation uses public datasets from NASA's Prognostics Center of Excellence:
 
-- **Sparse Data Enhancement**: In battery testing, gathering extensive data under varied conditions is often costly and time-consuming. Physics priors enrich the training process, making the model robust even with limited data.
+    NASA Battery Data Set (B0005–B0018)
 
-### Domain-Specific Regularization
+    NASA Random Walk Battery Data Set (RW13–RW20)
 
-- **Reduction in Overfitting**: By penalizing deviations from the physics-based prior beliefs (using Kullback-Leibler divergence), these priors act as regularizers, enhancing model stability and preventing overfitting.
+## 🚀 Instructions for `run.sh`
 
-## Application Scenarios
+To execute the experiments, you need to specify the correct `script_name` in the `run.sh` file to choose between the different available scripts:
 
-- **Autonomous Aerial Vehicles (Drones)**: For drones, accurate SOH assessment is critical for ensuring flight safety and operational reliability. Physics-guided BNNs can predict battery failure before it occurs, thus preventing accidents and extending mission durations.
+- Set `script_name="main.py"` to run the **proposed method** with physics-based priors
+- Set `script_name="main_benchmark_IP.py"` to run the **informative priors benchmark**
+- Set `script_name="main_benchmark_PC.py"` to run the **posterior constraints benchmark**
+- Set `script_name="main_physics_priors.py"` to generate the physics-based priors from electrochemical simulations
 
-- **Long-Duration UAV Missions**: In scenarios requiring prolonged flight times, such as surveillance or environmental monitoring, reliable SOH predictions enable better planning and utilization of battery resources, ensuring that drones can complete their missions effectively without unexpected power failures.
+Make sure to update the `script_name` variable in `run.sh` according to the experiment you want to perform.
 
-## Conclusion
+## ⚙️ Instructions within Code to Change Prior Selection
 
-Integrating physics priors into Bayesian neural networks for battery health assessment not only enriches the model's data interpretation with scientific rigor but also enhances the practical utility of the predictions in real-world applications. The project demonstrates significant advancements in predictive accuracy and operational efficiency in battery management systems.
+In each `main.py` file, there is a **model_training section** where you can configure the hyperparameters for your experiments. Within this section, you will find a `prior` parameter that allows you to select the type of prior distribution to use.
+
+You can choose between the following prior options:
+- `"physics"`: Uses physics-based priors derived from electrochemical simulations
+- `"isotropic"`: Uses isotropic (spherical) Gaussian priors
+- `"laplace"`: Uses Laplace priors for sparsity-inducing regularization
+
+To change the prior selection, simply modify the `prior` parameter in the model_training section of the respective `main.py` file.
+
+## 📈 Results
+
+The experimental results are organized in two main directories inside `/results`:
+
+### `figs/`
+Contains **visual results** including:
+- SOH prediction plots
+- Uncertainty quantification visualizations
+- Training loss curves
+- Comparative performance charts
+
+### `tables/`
+Contains **numerical results** including:
+- Performance metrics (RMSE, MAE, etc.)
+- Uncertainty calibration statistics
+- Comparative analysis tables
+- Statistical significance tests
+
+[//]: # (## 📜 Citation)
+
+[//]: # ()
+[//]: # (If you use this code or ideas from the paper, please cite it as:)
+
+[//]: # ()
+[//]: # (@article{,)
+
+[//]: # (  title={Bayesian Neural Networks with Physics-Based Priors for Robust Battery Health Assessment},)
+
+[//]: # (  author={...},)
+
+[//]: # (  journal={},)
+
+[//]: # (  year={2025})
+
+[//]: # (})

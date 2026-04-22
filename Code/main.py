@@ -27,7 +27,7 @@ from src.models.BCNN import BCNN
 from src.models.BCNN_physics_priors import BCNN_VI_FO
 # from src.models.Benchmark_pinn import BayesianPINN
 # from src.models.Benchmark_pinn_v2 import BPINN
-from src.models.Benchmark_BCNN_physics_constraint_v2 import BayesPINN
+# from src.models.Benchmark_BCNN_physics_constraint_v2 import BayesPINN
 from src.utils.file_processing import delete_all_files
 from src.utils.mlflow import find_best_run_for_experiment
 
@@ -56,6 +56,7 @@ class Pipeline:
         self.prior_weights_biases = None
         self.posterior_weights_bias = None
         self.history = None
+        self.pred_interv = None
         self.losses = None
         self.predictions = None
         self.df_pred = None
@@ -66,29 +67,45 @@ class Pipeline:
         self.training_time = None
         self.testing_time = None
 
-        self.features = ["current_battery", "voltage_battery", "temp_battery", "time"]
-        self.target = "capacity"
+        ###################### For Cte Dataset ########################
+        # self.features = ["current_battery", "voltage_battery", "temp_battery", "time"]
+        # self.target = "capacity"
+        #
+        # # self.train_battery_ids = ['B0005', 'B0018', 'B0007', 'B0006']
+        # self.train_battery_ids = ['B0005', 'B0006', 'B0018']
+        # self.test_battery_id = ['B0007']
 
-        # self.train_battery_ids = ['B0005', 'B0018', 'B0007', 'B0006']
-        self.train_battery_ids = ['B0007', 'B0005', 'B0006']
-        self.test_battery_id = ['B0018']
 
+        ###################### For RW Dataset ########################
         # self.features = ["current", "voltage", "temperature", "time"]
         # self.target = "capacity"
         #
-        # # self.train_battery_ids = ["RW13", 'RW14', 'RW15', "RW16", "RW17", 'RW18', "RW19", "RW20"]
-        # self.train_battery_ids = ["RW13", "RW14", "RW15", 'RW16', "RW17", 'RW18', "RW19", "RW20"]
-        # self.test_battery_id = ["RW13"]
+        # self.train_battery_ids = ["RW13", "RW14", 'RW15', "RW16", 'RW17', "RW19", "RW20"]
+        # self.test_battery_id = ["RW18"]
 
-        # self.features = ["i", "v", "t", "time"]
-        # self.target = "qMobile"
+        ###################### Wenzhou Cell Dataset ########################
+        self.features = ["current", "voltage", "time"]
+        self.target = "capacity"
+
+        self.train_battery_ids = [2, 3, 4, 5, 6, 7]
+        self.test_battery_id = [1]
+
+        ###################### Wenzhou Pack Dataset ########################
+        # self.features = ["current", "voltage", "time"]
+        # self.target = "capacity"
+        #
+        # self.train_battery_ids = ["RW13", "RW14", 'RW15', "RW16", 'RW17', "RW19", "RW20"]
+        # self.test_battery_id = ["RW18"]
+
 
     def load_data(self, proccesing=True):
         self.logger.info("Loading data...")
         if proccesing:
-            self.dataset = pd.read_csv(cfg.processed_rw_real_data_path)
-            self.dataset = self.dataset[['relativeTime', 'current', 'voltage', 'temperature', 'id', 'cycle', 'capacity']]
-            self.dataset = self.dataset.rename(columns={'relativeTime': 'time'})
+            # self.dataset = pd.read_csv(cfg.processed_rw_real_data_path)
+            # self.dataset = self.dataset[['relativeTime', 'current', 'voltage', 'temperature', 'id', 'cycle', 'capacity']]
+            # self.dataset = self.dataset.rename(columns={'relativeTime': 'time'})
+
+            self.dataset = pd.read_csv(cfg.wenzhou_cell_dataset_path)
         else:
             pass
 
@@ -100,15 +117,19 @@ class Pipeline:
             self.data_padded = self.dataset.groupby(['id', 'cycle']).apply(pad_id_cycle, self.dataset).reset_index(
                 drop=True)
             # self.data_padded.save in path cfg.processed_data_path
-            self.data_padded.to_csv(cfg.processed_rw_real_data_path, index=False)
+            # self.data_padded.to_csv(cfg.processed_rw_real_data_path, index=False)
+            # self.data_padded.to_csv(cfg.processed_cte_real_data_path, index=False)
+            self.data_padded.to_csv(cfg.processed_wenzhou_cell_data_path, index=False)
         else:
-            self.data_padded = pd.read_csv(cfg.processed_cte_real_data_path)
+            # self.data_padded = pd.read_csv(cfg.processed_rw_real_data_path)
+            # self.data_padded = pd.read_csv(cfg.processed_cte_real_data_path)
+            self.data_padded = pd.read_csv(cfg.processed_wenzhou_cell_data_path)
 
     def split_data(self, split=True):
         print("Train test split...")
 
         rw18_mask = (pipeline.data_padded["id"] == 'RW18')
-        pipeline.data_padded = pipeline.data_padded[~(rw18_mask & (pipeline.data_padded['cycle'] < 130))]
+        pipeline.data_padded = pipeline.data_padded[~(rw18_mask & (pipeline.data_padded['cycle'] < 135))]
 
         # Filter data for training and testing sets
         pipeline.train_df = pipeline.data_padded[pipeline.data_padded['id'].isin(pipeline.train_battery_ids)]
@@ -139,78 +160,17 @@ class Pipeline:
             self.y_train = np.load(os.path.join(cfg.data_path_final, "y_train.npy"))
             self.y_test = np.load(os.path.join(cfg.data_path_final, "y_test.npy"))
 
-    # def load_data(self, proccesing=True):
-    #     self.logger.info("Loading data...")
-    #     if proccesing:
-    #         self.dataset = pd.read_csv(cfg.simulation_dataset_path)
-    #     else:
-    #         pass
-    #
-    # def preprocessing(self, proccesing=True):
-    #     self.logger.info("Preprocessing data...")
-    #
-    #     if proccesing:
-    #         # 1. Convert qMobile from coulomb to Ah. 1 Ah --> 3600 coulomb
-    #         print("Capacity transformation")
-    #         self.dataset["qMobile"] = self.dataset["qMobile"] / 3600
-    #         # 2. Convert time column in int
-    #         print("Time to integer")
-    #         self.dataset["time"] = self.dataset["time"].astype(int)
-    #         # 3. Padding --> Apply the padding function to each cycle
-    #         print("Padding")
-    #         self.data_padded = self.dataset.groupby(['cycle']).apply(pad_cycle, self.dataset).reset_index(
-    #             drop=True)
-    #         # self.data_padded.save in path cfg.processed_data_path
-    #         self.data_padded.to_csv(cfg.processed_simulation_data_path, index=False)
-    #     else:
-    #         self.data_padded = pd.read_csv(cfg.processed_simulation_data_path)
-    #
-    # def split_data(self, split=True, seed=42):
-    #     self.logger.info("Splitting data...")
-    #
-    #     selector = BatterySelector(seed=seed)
-    #     selector.select_batteries()
-    #     # print(selector)
-    #
-    #     self.train_battery_ids = selector.train_battery_ids
-    #     self.test_battery_id = selector.test_battery_ids
-    #
-    #     # Filter data for training and testing sets
-    #     self.train_df = self.data_padded[self.data_padded['Load_Profile'].isin(self.train_battery_ids)]
-    #     self.train_df.reset_index(inplace=True, drop=True)
-    #     self.test_df = self.data_padded[self.data_padded['Load_Profile'].isin(self.test_battery_id)]
-    #     self.test_df.reset_index(inplace=True, drop=True)
-    #
-    #     if split:
-    #         # Select features, split and reshape
-    #         self.X_train, self.y_train = reshape_data(self.train_df, ['cycle'], self.features, self.target)
-    #         self.X_test, self.y_test = reshape_data(self.test_df, ['cycle'], self.features, self.target)
-    #
-    #         # Normalize values
-    #         self.X_train, self.X_test = normalize_data(self.X_train, self.X_test)
-    #
-    #         #  Save train and test data for mlflow
-    #         np.save(os.path.join(cfg.data_path, "X_train.npy"), self.X_train)
-    #         np.save(os.path.join(cfg.data_path, "X_test.npy"), self.X_test)
-    #         np.save(os.path.join(cfg.data_path, "y_train.npy"), self.y_train)
-    #         np.save(os.path.join(cfg.data_path, "y_test.npy"), self.y_test)
-    #     else:
-    #         # Load data
-    #         self.X_train = np.load(os.path.join(cfg.data_path, "X_train.npy"))
-    #         self.X_test = np.load(os.path.join(cfg.data_path, "X_test.npy"))
-    #         self.y_train = np.load(os.path.join(cfg.data_path, "y_train.npy"))
-    #         self.y_test = np.load(os.path.join(cfg.data_path, "y_test.npy"))
 
     def model_training(self, prior_predictive_check=False):
         self.logger.info("Training BCNN with Variational Inference --> Flipout")
 
-        self.params = {"filter_1D": 8, "filter_2D": 8, "filter_3D": 16,
+        self.params = {"prior": "physics", "filter_1D": 8, "filter_2D": 8, "filter_3D": 16,
                        "Kernel_size_1D": 1, "Kernel_size_2D": 2, "Kernel_size_3D": 2,
                        "padding": "same", "Initializer": "GlorotUniform",
                        "Dropout_1D": 0.1, "Dropout_2D": 0.1, "Dropout_3D": 0,
                        "FC_layer1": 16, "FC_layer2": 8, "epochs": 500, "batch_size": 8, "optimizer": "Adam",
                        "activation": "relu", "learning_rate": 0.01, "betas": (0.8, 0.99), "weight_decay": 1e-6,
-                       "loss": "gaussian_nll", "mc_inference": 100, "lambda_elbo": 1.0, "lambda_phy": 5.0
+                       "loss": "gaussian_nll", "mc_inference": 100, "lambda_elbo": 1.0, "lambda_phy": 5.0, "beta": 1.0,
                        }
 
         # Physics-based model initialization
@@ -222,14 +182,14 @@ class Pipeline:
                                                                    metric="test_nll",
                                                                    asc_desc="ASC")
         # Load physics-based model and get priors
-        artifact_uri = client.get_run(best_run_id).info.artifact_uri
+        # artifact_uri = client.get_run(best_run_id).info.artifact_uri
+        artifact_uri = client.get_run("ec2b0949b70f4e1fa06ed6e162bf8031").info.artifact_uri
         weights_uri = os.path.join(artifact_uri, "model_artifact/Checkpoints/aging_capacity.ckpt")
         self.prior_model.model.load_weights(weights_uri)
         self.prior_weights_biases = self.prior_model.get_weights_biases()
 
         # create priors
         self.pred_model = BCNN(X_train=self.X_train, weights_biases=self.prior_weights_biases, params=self.params)
-
         if not prior_predictive_check:
             start_time = time.time()
             self.history = self.pred_model.train_model(X_train=self.X_train, Y_train=self.y_train,
@@ -238,7 +198,7 @@ class Pipeline:
             end_time = time.time()
             self.training_time = end_time - start_time  # Training time in seconds
             self.logger.info(f"Training completed in {self.training_time:.2f} seconds.")
-            self.posterior_weights_bias = pipeline.pred_model.get_weights_biases()
+            self.posterior_weights_bias = self.pred_model.get_weights_biases()
 
     def model_evaluation(self):
         self.logger.info("Evaluating model...")
@@ -272,6 +232,8 @@ class Pipeline:
 
         # Get different metrics
         self.acc, self.cal, self.sharp, self.score = get_prob_metrics_cap_final(pipeline.df_pred)
+        self.pred_interv = get_picp_mpiw_cap(self.df_pred)
+        self.pred_interv = self.pred_interv.round(5)
 
         # Plot training history
         if not prior_predictive_check:
@@ -299,6 +261,7 @@ class Pipeline:
         metrics_image(pipeline.cal, cfg.results_path_final + "/calibration_metrics.png")
         metrics_image(pipeline.sharp, cfg.results_path_final + "/sharpness_metrics.png")
         metrics_image(pipeline.score, cfg.results_path_final + "/score_metrics.png")
+        metrics_image(self.pred_interv, cfg.results_path_final + "/probabilistic.png")
 
         # Functions applicable to all prob_metric_models
         total_uncertainty_cap_final(pipeline.df_pred, cfg.img_path_final)
@@ -370,6 +333,8 @@ class Pipeline:
         mlflow.log_metric(f"test_mse", self.acc['mse'].values[0])
         mlflow.log_metric(f"test_crps", self.score['crps'].values[0])
         mlflow.log_metric(f"test_nll", self.score['nll'].values[0])
+        mlflow.log_metric(f"test_picp", self.pred_interv["PICP"])
+        mlflow.log_metric(f"test_mpiw", self.pred_interv["MPIW"])
 
         # Log training and testing times
         if not prior_predictive_check:
@@ -413,5 +378,7 @@ if __name__ == '__main__':
         pipeline.get_metrics(prior_predictive_check=False)
         pipeline.mlflow_save_params_metrics(prior_predictive_check=False)
         pipeline.mlflow_save_artifacts()
+
+
 
 

@@ -31,6 +31,12 @@ class InformativePrior(tf.keras.Model):
             bias_posterior_fn=isotropic_posterior_fn(scale=1e-2),
             bias_divergence_fn=kl_divergence_fn,
         )
+        # self.conv1d = tf.keras.layers.Conv1D(
+        #     input_shape=self.input_shp,
+        #     filters=params["filter_1D"],
+        #     kernel_size=params["Kernel_size_1D"],
+        #     activation=params["activation"]
+        # )
 
         self.global_avg = tf.keras.layers.GlobalAveragePooling1D()
         self.flatten = tf.keras.layers.Flatten()
@@ -165,8 +171,7 @@ class InformativePrior(tf.keras.Model):
 
         for layer in self.layers:
             if isinstance(layer, (tfpl.DenseReparameterization,
-                                  tfpl.Convolution1DReparameterization,
-                                  tf.keras.layers.Conv1D)):
+                                  tfpl.Convolution1DReparameterization)):
                 layer_name = layer.name
                 posteriors[f'{layer_name}_kernel'] = layer.kernel_posterior
                 posteriors[f'{layer_name}_bias'] = layer.bias_posterior

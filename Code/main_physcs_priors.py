@@ -57,13 +57,14 @@ class Pipeline:
         self.training_time = None
         self.testing_time = None
 
-        self.features = ["i", "v", "t", "time"]
+        # self.features = ["i", "v", "t", "time"]
+        self.features = ["i", "v", "time"]
         self.target = "qMobile"
 
     def load_data(self, proccesing=True):
         self.logger.info("Loading data...")
         if proccesing:
-            self.dataset = pd.read_csv(cfg.dataset_path)
+            self.dataset = pd.read_csv(cfg.simulation_dataset_path)
         else:
             pass
 
@@ -82,9 +83,9 @@ class Pipeline:
             self.data_padded = self.dataset.groupby(['cycle']).apply(pad_cycle, self.dataset).reset_index(
                 drop=True)
             # self.data_padded.save in path cfg.processed_data_path
-            self.data_padded.to_csv(cfg.processed_data_path, index=False)
+            self.data_padded.to_csv(cfg.processed_simulation_data_path, index=False)
         else:
-            self.data_padded = pd.read_csv(cfg.processed_data_path)
+            self.data_padded = pd.read_csv(cfg.processed_simulation_data_path)
 
     def split_data(self, split=True, seed=42):
         self.logger.info("Splitting data...")
@@ -242,7 +243,7 @@ if __name__ == '__main__':
         pipeline = Pipeline(train)
         pipeline.load_data(proccesing=False)
         pipeline.preprocessing(proccesing=False)
-        pipeline.split_data(split=False, seed=58)
+        pipeline.split_data(split=True, seed=58)
         pipeline.model_training()
         pipeline.model_evaluation()
         pipeline.get_metrics()

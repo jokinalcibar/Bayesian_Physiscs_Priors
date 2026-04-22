@@ -69,18 +69,18 @@ class Pipeline:
         self.training_time = None
         self.testing_time = None
 
-        # self.features = ["current_battery", "voltage_battery", "temp_battery", "cycle"]
-        # self.target = "capacity"
+        self.features = ["current_battery", "voltage_battery", "temp_battery", "cycle"]
+        self.target = "capacity"
 
-        # self.train_battery_ids = ['B0005', 'B0018', 'B0007', 'B0006']
-        # self.train_battery_ids = ['B0005', 'B0006', 'B0018', 'B0007']
+        # self.train_battery_ids = ['B0005', 'B0006', 'B0007', 'B0018']
+        # self.train_battery_ids = ['B0005','B0007', 'B0006']
         # self.test_battery_id = ['B0018']
 
         self.features = ["current", "voltage", "temperature", "cycle"]
         self.target = "capacity"
 
-        self.train_battery_ids = ["RW13", 'RW14', 'RW15', "RW16", "RW17", "RW18", 'RW19', 'RW20']
-        self.test_battery_id = ["RW16"]
+        self.train_battery_ids = ["RW13", 'RW14', 'RW15', "RW16", "RW17", "RW18", 'RW19']
+        self.test_battery_id = ["RW20"]
 
         # self.features = ["i", "v", "t", "time"]
         # self.target = "qMobile"
@@ -146,10 +146,10 @@ class Pipeline:
         self.logger.info("Training informative prior")
 
         self.params = {"filter_1D": 8, "filter_2D": 8, "filter_3D": 16,
-                  "Kernel_size_1D": 1, "Kernel_size_2D": 2, "Kernel_size_3D": 2,
+                  "Kernel_size_1D": 1, "Kernel_size_2D": 10, "Kernel_size_3D": 2,
                   "padding": "same", "Initializer": "GlorotUniform",
                   "Dropout_1D": 0.1, "Dropout_2D": 0.1, "Dropout_3D": 0,
-                  "FC_layer1": 16, "FC_layer2": 8, "epochs_prior": 25, "epochs": 500, "batch_size": 8, "optimizer": "Adam",
+                  "FC_layer1": 16, "FC_layer2": 8, "epochs_prior": 10, "epochs": 500, "batch_size": 8, "optimizer": "Adam",
                   "activation": "relu", "learning_rate": 0.01, "betas": (0.8, 0.99), "weight_decay": 1e-6,
                   "loss": "gaussian_nll", "mc_inference": 100, "lambda_elbo": 1.0, "lambda_phy": 1.0, "tau": 1
                   }
@@ -205,6 +205,8 @@ class Pipeline:
 
         # Get different metrics
         self.acc, self.cal, self.sharp, self.score = get_prob_metrics_cap_final(pipeline.df_pred)
+        self.pred_interv = get_picp_mpiw_cap(self.df_pred)
+        self.pred_interv = self.pred_interv.round(5)
 
         plot_history(self.history, cfg.img_path_final)
         # Plot training history
@@ -216,6 +218,7 @@ class Pipeline:
         metrics_image(pipeline.cal, cfg.results_path_final + "/calibration_metrics.png")
         metrics_image(pipeline.sharp, cfg.results_path_final + "/sharpness_metrics.png")
         metrics_image(pipeline.score, cfg.results_path_final + "/score_metrics.png")
+        metrics_image(self.pred_interv, cfg.results_path_final + "/probabilistic.png")
 
         # Functions applicable to all prob_metric_models
         total_uncertainty_cap_final(pipeline.df_pred, cfg.img_path_final)
@@ -287,6 +290,9 @@ class Pipeline:
         mlflow.log_metric(f"test_mse", self.acc['mse'].values[0])
         mlflow.log_metric(f"test_crps", self.score['crps'].values[0])
         mlflow.log_metric(f"test_nll", self.score['nll'].values[0])
+        mlflow.log_metric(f"test_picp", self.pred_interv["PICP"])
+        mlflow.log_metric(f"test_mpiw", self.pred_interv["MPIW"])
+
 
         # Log training and testing times
         if not prior_predictive_check:
@@ -312,11 +318,11 @@ if __name__ == '__main__':
     # If the project does not exists, it creates a new one
     try:
         # Creates a new experiment
-        experiment_id = client.create_experiment(cfg.registered_benchmark_2_model_name)
+        experiment_id = client.create_experiment(cfg.registered_benchmark_2_model_name_Juan_review)
     # If the project already exists, it is taken the project id
     except MlflowException:
         # Retrieves the experiment id from the already created project
-        experiment_id = client.get_experiment_by_name(cfg.registered_benchmark_2_model_name).experiment_id
+        experiment_id = client.get_experiment_by_name(cfg.registered_benchmark_2_model_name_Juan_review).experiment_id
 
     train = True
 

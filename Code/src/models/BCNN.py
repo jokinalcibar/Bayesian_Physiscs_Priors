@@ -35,7 +35,10 @@ class BCNN(tf.keras.Model):
         self.params = params
         self.history = None
 
-        kl_divergence_fn = lambda q, p, _: tfd.kl_divergence(q, p) / X_train.shape[0]
+        # kl_divergence_fn = lambda q, p, _: tfd.kl_divergence(q, p) / X_train.shape[0]
+        kl_divergence_fn = lambda q, p, _: (params["beta"] * tfd.kl_divergence(q, p) / X_train.shape[0])
+
+
 
         # Create physics based custom priors
         conv_kernel_prior = create_custom_prior_flipout(weights_biases[0][0], weights_biases[0][1])
@@ -53,68 +56,85 @@ class BCNN(tf.keras.Model):
         dense2_kernel_posterior = create_custom_posterior_flipout(weights_biases[2][0], weights_biases[2][1])
         dense2_bias_posterior = create_custom_posterior_flipout(weights_biases[2][2], weights_biases[2][3])
 
-        # self.conv1d = tf.keras.layers.Conv1D(
-        #     input_shape=self.input_shp,
-        #     filters=params["filter_1D"],
-        #     kernel_size=params["Kernel_size_1D"],
-        #     activation=params["activation"]
-        # )
+        if params["prior"] == "physics":
+            conv_kernel_prior_1 = conv_kernel_prior
+            conv_bias_prior_1 = conv_bias_prior
+            conv_kernel_posterior_1 = conv_kernel_posterior
+            conv_bias_posterior_1 = conv_bias_posterior
+            kernel_prior_1 = dense1_kernel_prior
+            bias_prior_1 = dense1_bias_prior
+            kernel_posterior_1 = dense1_kernel_posterior
+            bias_posterior_1 = dense1_bias_posterior
+            kernel_prior_2 = dense2_kernel_prior
+            bias_prior_2 = dense2_bias_prior
+            kenel_posterior_2 = dense2_kernel_posterior
+            bias_posterior_2 = dense2_bias_posterior
+        elif params["prior"] == "isotropic":
+            conv_kernel_prior_1 = isotropic_gaussian_prior
+            conv_bias_prior_1 = isotropic_gaussian_prior
+            conv_kernel_posterior_1 = isotropic_posterior_fn(scale=1e-2)
+            conv_bias_posterior_1 = isotropic_posterior_fn(scale=1e-2)
+            kernel_prior_1 = isotropic_gaussian_prior
+            bias_prior_1 = isotropic_gaussian_prior
+            kernel_posterior_1 = isotropic_posterior_fn(scale=1e-2)
+            bias_posterior_1 = isotropic_posterior_fn(scale=1e-2)
+            kernel_prior_2 = isotropic_gaussian_prior
+            bias_prior_2 = isotropic_gaussian_prior
+            kenel_posterior_2 = isotropic_posterior_fn(scale=1e-2)
+            bias_posterior_2 = isotropic_posterior_fn(scale=1e-2)
+        elif params["prior"] == "laplace":
+            conv_kernel_prior_1 = laplace_prior
+            conv_bias_prior_1 = laplace_prior
+            conv_kernel_posterior_1 = laplace_posterior
+            conv_bias_posterior_1 = laplace_posterior
+            kernel_prior_1 = laplace_prior
+            bias_prior_1 = laplace_prior
+            kernel_posterior_1 = laplace_posterior
+            bias_posterior_1 = laplace_posterior
+            kernel_prior_2 = laplace_prior
+            bias_prior_2 = laplace_prior
+            kenel_posterior_2 = laplace_posterior
+            bias_posterior_2 = laplace_posterior
 
-        self.conv1d = tfpl.Convolution1DReparameterization(
-                input_shape=self.input_shp, filters=params["filter_1D"],
-                kernel_size=params["Kernel_size_1D"], activation=params["activation"],
-                kernel_prior_fn=conv_kernel_prior,
-                # kernel_prior_fn=isotropic_gaussian_prior,
-                # kernel_prior_fn=laplace_prior,
-                kernel_posterior_fn=conv_kernel_posterior,
-                # kernel_posterior_fn=isotropic_posterior_fn(scale=1e-2),
-                # kernel_posterior_fn=laplace_posterior,
-                kernel_divergence_fn=kl_divergence_fn,
-                bias_prior_fn=conv_bias_prior,
-                # bias_prior_fn=isotropic_gaussian_prior,
-                # bias_prior_fn=laplace_prior,
-                bias_posterior_fn=conv_bias_posterior,
-                # bias_posterior_fn=isotropic_posterior_fn(scale=1e-2),
-                # bias_posterior_fn=laplace_posterior,
-                bias_divergence_fn=kl_divergence_fn,
-            )
+
+        self.conv1d = tf.keras.layers.Conv1D(
+            input_shape=self.input_shp,
+            filters=params["filter_1D"],
+            kernel_size=params["Kernel_size_1D"],
+            activation=params["activation"]
+        )
+
+        # self.conv1d = tfpl.Convolution1DReparameterization(
+        #         input_shape=self.input_shp, filters=params["filter_1D"],
+        #         kernel_size=params["Kernel_size_1D"], activation=params["activation"],
+        #         kernel_prior_fn=conv_kernel_prior_1,
+        #         kernel_posterior_fn=conv_kernel_posterior_1,
+        #         kernel_divergence_fn=kl_divergence_fn,
+        #         bias_prior_fn=conv_bias_prior_1,
+        #         bias_posterior_fn=conv_bias_posterior_1,
+        #         bias_divergence_fn=kl_divergence_fn,
+        #     )
         self.global_avg = GlobalAveragePooling1D()
         self.flatten = Flatten()
         self.dense1 = tfpl.DenseReparameterization(
             units=params["FC_layer1"],  # Outputting mean and variance
             activation=params["activation"],
-            kernel_prior_fn=dense1_kernel_prior,
-            # kernel_prior_fn=isotropic_gaussian_prior,
-            # kernel_prior_fn=laplace_prior,
-            kernel_posterior_fn=dense1_kernel_posterior,
-            # kernel_posterior_fn=isotropic_posterior_fn(scale=1e-2),
-            # kernel_posterior_fn=laplace_posterior,
+            kernel_prior_fn=kernel_prior_1,
+            kernel_posterior_fn=kernel_posterior_1,
             kernel_divergence_fn=kl_divergence_fn,
-            bias_prior_fn=dense1_bias_prior,
-            # bias_prior_fn=isotropic_gaussian_prior,
-            # bias_prior_fn=laplace_prior,
-            bias_posterior_fn=dense1_bias_posterior,
-            # bias_posterior_fn=isotropic_posterior_fn(scale=1e-2),
-            # bias_posterior_fn=laplace_posterior,
+            bias_prior_fn=bias_prior_1,
+            bias_posterior_fn=bias_posterior_1,
             bias_divergence_fn=kl_divergence_fn,
         )
 
         self.dense2 = tfpl.DenseReparameterization(
             units=2,  # Outputting mean and variance
             activation=None,
-            kernel_prior_fn=dense2_kernel_prior,
-            # kernel_prior_fn=isotropic_gaussian_prior,
-            # kernel_prior_fn=laplace_prior,
-            kernel_posterior_fn=dense2_kernel_posterior,
-            # kernel_posterior_fn=isotropic_posterior_fn(scale=1e-2),
-            # kernel_posterior_fn=laplace_posterior,
+            kernel_prior_fn=kernel_prior_2,
+            kernel_posterior_fn=kenel_posterior_2,
             kernel_divergence_fn=kl_divergence_fn,
-            bias_prior_fn=dense2_bias_prior,
-            # bias_prior_fn=isotropic_gaussian_prior,
-            # bias_prior_fn=laplace_prior,
-            bias_posterior_fn=dense2_bias_posterior,
-            # bias_posterior_fn=isotropic_posterior_fn(scale=1e-2),
-            # bias_posterior_fn=laplace_posterior,
+            bias_prior_fn=bias_prior_2,
+            bias_posterior_fn=bias_posterior_2,
             bias_divergence_fn=kl_divergence_fn,
         )
 
@@ -217,7 +237,7 @@ class BCNN(tf.keras.Model):
             monitor='loss',
             factor=0.75,
             min_lr=1e-5,
-            patience=100,
+            patience=15,
             min_delta=1e-9,
             verbose=1,
             mode='min')

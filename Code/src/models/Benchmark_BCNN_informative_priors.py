@@ -76,13 +76,13 @@ class BCNN_informative_priors(tf.keras.Model):
             units=params["FC_layer1"],  # Outputting mean and variance
             activation=params["activation"],
             kernel_prior_fn=dense1_kernel_prior,
-            kernel_posterior_fn=dense1_kernel_posterior,
             # kernel_prior_fn=isotropic_gaussian_prior,
+            kernel_posterior_fn=dense1_kernel_posterior,
             # kernel_posterior_fn=isotropic_posterior_fn(scale=1e-2),
             kernel_divergence_fn=kl_divergence_fn,
             bias_prior_fn=dense1_bias_prior,
-            bias_posterior_fn=dense1_bias_posterior,
             # bias_prior_fn=isotropic_gaussian_prior,
+            bias_posterior_fn=dense1_bias_posterior,
             # bias_posterior_fn=isotropic_posterior_fn(scale=1e-2),
             bias_divergence_fn=kl_divergence_fn,
         )
@@ -91,13 +91,13 @@ class BCNN_informative_priors(tf.keras.Model):
             units=2,  # Outputting mean and variance
             activation=None,
             kernel_prior_fn=dense2_kernel_prior,
-            kernel_posterior_fn=dense2_kernel_posterior,
             # kernel_prior_fn=isotropic_gaussian_prior,
+            kernel_posterior_fn=dense2_kernel_posterior,
             # kernel_posterior_fn=isotropic_posterior_fn(scale=1e-2),
             kernel_divergence_fn=kl_divergence_fn,
             bias_prior_fn=dense2_bias_prior,
-            bias_posterior_fn=dense2_bias_posterior,
             # bias_prior_fn=isotropic_gaussian_prior,
+            bias_posterior_fn=dense2_bias_posterior,
             # bias_posterior_fn=isotropic_posterior_fn(scale=1e-2),
             bias_divergence_fn=kl_divergence_fn,
 

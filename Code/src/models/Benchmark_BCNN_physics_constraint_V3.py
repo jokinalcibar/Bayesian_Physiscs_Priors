@@ -49,16 +49,16 @@ class BayesPINN(tf.keras.Model):
             activation=params["activation"]
         )
 
-        self.conv1d = tfpl.Convolution1DReparameterization(
-            input_shape=self.input_shp, filters=params["filter_1D"],
-            kernel_size=params["Kernel_size_1D"], activation=params["activation"],
-            kernel_prior_fn=isotropic_gaussian_prior,
-            kernel_posterior_fn=isotropic_posterior_fn(scale=1e-2),
-            kernel_divergence_fn=kl_divergence_fn,
-            bias_prior_fn=isotropic_gaussian_prior,
-            bias_posterior_fn=isotropic_posterior_fn(scale=1e-2),
-            bias_divergence_fn=kl_divergence_fn,
-        )
+        # self.conv1d = tfpl.Convolution1DReparameterization(
+        #     input_shape=self.input_shp, filters=params["filter_1D"],
+        #     kernel_size=params["Kernel_size_1D"], activation=params["activation"],
+        #     kernel_prior_fn=isotropic_gaussian_prior,
+        #     kernel_posterior_fn=isotropic_posterior_fn(scale=1e-2),
+        #     kernel_divergence_fn=kl_divergence_fn,
+        #     bias_prior_fn=isotropic_gaussian_prior,
+        #     bias_posterior_fn=isotropic_posterior_fn(scale=1e-2),
+        #     bias_divergence_fn=kl_divergence_fn,
+        # )
         self.global_avg = GlobalAveragePooling1D()
         self.flatten = Flatten()
         self.dense1 = tfpl.DenseReparameterization(
